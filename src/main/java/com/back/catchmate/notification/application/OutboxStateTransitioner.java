@@ -11,17 +11,20 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 상태 전이마다 짧은 REQUIRES_NEW 트랜잭션을 쓴다. 발송(FCM 호출)은 트랜잭션 밖에서 해서 커넥션을 잡지 않는다.
+// 선점·회수는 READ COMMITTED 다. REPEATABLE READ 의 갭 락이 있으면 status 변경이 (recipient_id, status) 인덱스에 새 항목을
+// 넣으려다 상대 선점의 갭 락과 서로를 기다려 데드락이 난다. 팬텀을 막을 이유가 없다: 행은 SKIP LOCKED 로 잠그고 바로 상태를 바꾼다.
 @Component
 @RequiredArgsConstructor
 public class OutboxStateTransitioner {
     private final MeterRegistry meterRegistry;
     private final NotificationOutboxRepository notificationOutboxRepository;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public List<NotificationOutbox> claimPendingNotifications(int maxRetryCount, int batchSize) {
         List<NotificationOutbox> pending = notificationOutboxRepository.findPendingForUpdate(maxRetryCount, batchSize);
         if (pending.isEmpty()) {
@@ -32,7 +35,7 @@ public class OutboxStateTransitioner {
         return pending;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public List<NotificationOutbox> claimPendingByRecipientId(Long recipientId) {
         List<NotificationOutbox> pending = notificationOutboxRepository.findPendingByRecipientIdForUpdate(recipientId);
         for (NotificationOutbox outbox : pending) {
@@ -42,7 +45,7 @@ public class OutboxStateTransitioner {
         return pending;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public List<NotificationOutbox> claimPendingByRecipientIds(Collection<Long> recipientIds, int limit) {
         List<NotificationOutbox> pending =
                 notificationOutboxRepository.findPendingByRecipientIdsForUpdate(recipientIds, limit);
@@ -115,7 +118,7 @@ public class OutboxStateTransitioner {
      *
      * @return 회수한 건수
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public int recoverStuckProcessing(LocalDateTime threshold, int maxRetryCount, int batchSize) {
         List<NotificationOutbox> stuck =
                 notificationOutboxRepository.findStuckProcessingForUpdate(threshold, batchSize);
