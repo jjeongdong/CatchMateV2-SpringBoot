@@ -19,6 +19,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
@@ -48,6 +49,12 @@ class GlobalExceptionHandlerTest {
     @DisplayName("전용 비즈니스 예외는 ErrorType 에 맞는 상태와 자기 코드로 응답한다")
     void businessExceptionUsesItsCodeAndMappedStatus() throws Exception {
         assertError(get("/test/not-found"), 404, "TEST_NOT_FOUND", "테스트 대상이 없습니다.");
+    }
+
+    @Test
+    @DisplayName("낙관적 락 충돌은 서버 오류가 아니라 409 로 응답한다")
+    void optimisticLockFailureIsConflict() throws Exception {
+        assertError(get("/test/optimistic-lock"), 409, "CONCURRENT_UPDATE", "다른 요청과 동시에 처리되어 실패했습니다. 다시 시도해주세요.");
     }
 
     @Test
@@ -191,6 +198,10 @@ class GlobalExceptionHandlerTest {
 
     @RestController
     static class TestController {
+        @GetMapping("/test/optimistic-lock")
+        void optimisticLock() {
+            throw new ObjectOptimisticLockingFailureException(Object.class, 1L);
+        }
 
         @GetMapping("/test/not-found")
         void notFound() {
