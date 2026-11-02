@@ -18,6 +18,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -64,6 +65,11 @@ public class Enroll extends BaseTimeEntity {
 
     @Column(nullable = false)
     private boolean newEnroll;
+
+    // Hibernate 는 전체 컬럼을 UPDATE 하므로, 먼저 읽어 둔 트랜잭션이 늦게 커밋하면 그사이 커밋된 수락을 덮어쓴다.
+    // 수락과 거절·취소는 같은 컬럼·행을 다투므로 변경 컬럼만 쓰는 것으로는 막을 수 없어 충돌을 감지한다.
+    @Version
+    private long version;
 
     private Enroll(Long userId, Long boardId, Long boardOwnerId, String description) {
         this.userId = userId;
