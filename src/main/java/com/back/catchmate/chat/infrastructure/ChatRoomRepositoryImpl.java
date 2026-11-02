@@ -82,7 +82,9 @@ public class ChatRoomRepositoryImpl implements ChatRoomRepository {
         if (sequenceByChatRoomId.isEmpty()) {
             return;
         }
+        // 읽음 flush 와 같은 이유로 잠금 순서를 고정한다. HashMap 순서는 크기에 따라 달라 서버끼리 어긋날 수 있다.
         SqlParameterSource[] batch = sequenceByChatRoomId.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
                 .map(entry -> new MapSqlParameterSource()
                         .addValue("roomId", entry.getKey())
                         .addValue("sequence", entry.getValue()))
