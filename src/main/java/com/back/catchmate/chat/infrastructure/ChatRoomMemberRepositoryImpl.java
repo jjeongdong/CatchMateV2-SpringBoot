@@ -4,6 +4,7 @@ import com.back.catchmate.chat.domain.ChatRoomMember;
 import com.back.catchmate.chat.domain.ChatRoomMemberRepository;
 import com.back.catchmate.chat.domain.ReadSequence;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -55,7 +56,9 @@ public class ChatRoomMemberRepositoryImpl implements ChatRoomMemberRepository {
         if (readSequences.isEmpty()) {
             return;
         }
+        // 서버마다 드레인 순서가 달라 같은 행을 반대 순서로 잠그면 데드락이 난다. 잠금 순서를 하나로 고정한다.
         SqlParameterSource[] batch = readSequences.stream()
+                .sorted(Comparator.comparing(ReadSequence::chatRoomId).thenComparing(ReadSequence::userId))
                 .map(update -> new MapSqlParameterSource()
                         .addValue("sequence", update.sequence())
                         .addValue("chatRoomId", update.chatRoomId())

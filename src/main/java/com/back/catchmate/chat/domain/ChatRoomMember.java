@@ -12,15 +12,27 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
+// last_read_sequence 는 flush 가 JDBC 로 갱신한다. 전체 컬럼 UPDATE 면 알림 설정·퇴장 처리가 읽어 둔 옛 값으로 되돌린다.
+// flush 는 버전을 올리지 않아 @Version 으로는 감지되지 않으므로 바뀐 컬럼만 쓰게 한다.
+@DynamicUpdate
 @Entity
 @Getter
 @Table(
         name = "chat_room_members",
+        // 한 방에 한 사람은 한 행이다. flush UPDATE 가 이 키로 대상 행만 잠근다. 없으면 FK·(user_id, left_at) 인덱스를
+        // 함께 훑어 다른 방의 행까지 잠그고, 정렬해도 서버끼리 잠금 순서가 어긋나 데드락이 난다.
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_chat_room_members_room_user",
+                    columnNames = {"chat_room_id", "user_id"})
+        },
         indexes = {
             // 내 채팅방 목록(JOIN chat_room_members ON ... WHERE user_id = ? AND left_at IS NULL) 용.
             // chat_room_id 는 FK 인덱스가 자동 생성되지만 user_id 는 없어 풀스캔이었다.

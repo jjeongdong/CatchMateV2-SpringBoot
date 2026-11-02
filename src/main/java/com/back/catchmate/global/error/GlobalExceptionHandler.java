@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -65,6 +66,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
         return toResponse(GlobalErrorCode.FORBIDDEN, GlobalErrorCode.FORBIDDEN.message());
+    }
+
+    // 재시도하지 않는 경로의 @Version 충돌. 서버 장애가 아니라 다시 시도하면 되는 요청이다.
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLockFailure(ObjectOptimisticLockingFailureException e) {
+        return toResponse(GlobalErrorCode.CONCURRENT_UPDATE, GlobalErrorCode.CONCURRENT_UPDATE.message());
     }
 
     @ExceptionHandler(Exception.class)

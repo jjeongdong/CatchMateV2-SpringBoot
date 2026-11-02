@@ -16,6 +16,9 @@ import com.back.catchmate.enroll.domain.exception.EnrollAcceptInProgressExceptio
 import com.back.catchmate.user.application.UserQueryApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,6 +74,11 @@ public class EnrollCommandService {
                 new EnrollCancelledEvent(enrollId, enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
     }
 
+    // 읽음 표시는 수락·거절과 다투는 작업이 아니라서 충돌 때문에 사용자에게 실패를 돌려줄 이유가 없다. 최신 상태로 다시 한다.
+    @Retryable(
+            retryFor = ObjectOptimisticLockingFailureException.class,
+            maxAttempts = 3,
+            backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     public void markEnrollAsRead(Long userId, Long enrollId) {
         enrollRepository.getById(enrollId).markAsRead(userId);

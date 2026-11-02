@@ -5,6 +5,7 @@ public enum GlobalErrorCode implements ErrorCode {
     UNAUTHORIZED(ErrorType.UNAUTHORIZED, "인증에 실패했습니다."),
     FORBIDDEN(ErrorType.FORBIDDEN, "접근 권한이 없습니다."),
     NOT_FOUND(ErrorType.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
+    CONCURRENT_UPDATE(ErrorType.CONFLICT, "다른 요청과 동시에 처리되어 실패했습니다. 다시 시도해주세요."),
     // 405 는 HTTP 전용이라 ErrorType 을 늘리지 않고 GlobalExceptionHandler 가 상태를 직접 정한다.
     METHOD_NOT_ALLOWED(ErrorType.INVALID, "지원하지 않는 HTTP 메서드입니다."),
     INTERNAL_SERVER_ERROR(ErrorType.INTERNAL, "서버 오류입니다.");
