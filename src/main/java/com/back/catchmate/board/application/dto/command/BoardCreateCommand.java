@@ -1,5 +1,6 @@
 package com.back.catchmate.board.application.dto.command;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public record BoardCreateCommand(
@@ -10,4 +11,5 @@ public record BoardCreateCommand(
         String preferredGender,
         List<String> preferredAgeRange,
         Long gameId,
-        boolean completed) {}
+        boolean completed,
+        LocalDateTime firstComeOpenAt) {}

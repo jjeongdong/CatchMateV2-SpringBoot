@@ -11,6 +11,9 @@ public interface BoardRepository {
     // 임시저장 글도 포함. 없으면 BoardNotFoundException
     Board getById(Long boardId);
 
+    // 임시저장 글도 포함. 삭제된 글은 빈 값이다.
+    Optional<Board> findById(Long boardId);
+
     // 발행 글만. 없으면 BoardNotFoundException
     Board getPublishedById(Long boardId);
 

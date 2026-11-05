@@ -28,18 +28,7 @@ public class BoardCommandService {
     public BoardCreateResult createBoard(Long userId, BoardCreateCommand command) {
         // 임시저장 글은 사용자당 하나라 새 글을 쓰면 이전 임시저장 글을 지운다.
         boardRepository.findDraftByWriterId(userId).ifPresent(boardRepository::deleteDraft);
-        Board board = boardRepository.save(Board.create(
-                userId,
-                command.title(),
-                command.content(),
-                command.maxPerson(),
-                command.cheerClubId(),
-                command.gameId(),
-                isGameComplete(command.gameId()),
-                command.preferredGender(),
-                PreferredAgeRange.of(command.preferredAgeRange()),
-                command.completed(),
-                LocalDateTime.now()));
+        Board board = boardRepository.save(newBoard(userId, command));
         if (board.isCompleted()) {
             eventPublisher.publishEvent(new BoardCompletedEvent(board.getId(), userId));
         }
@@ -86,6 +75,44 @@ public class BoardCommandService {
     @Transactional
     public void increaseCurrentPerson(Long boardId) {
         boardRepository.getById(boardId).increaseCurrentPerson();
+    }
+
+    /** enroll 선착순 취소 이벤트 리스너 전용. 삭제된 글은 돌려줄 자리가 없어 그냥 끝낸다. */
+    @Transactional
+    public void releaseFirstComeSeat(Long boardId) {
+        boardRepository.findById(boardId).ifPresent(Board::decreaseCurrentPerson);
+    }
+
+    private Board newBoard(Long userId, BoardCreateCommand command) {
+        PreferredAgeRange ageRange = PreferredAgeRange.of(command.preferredAgeRange());
+        boolean gameComplete = isGameComplete(command.gameId());
+        if (command.firstComeOpenAt() == null) {
+            return Board.create(
+                    userId,
+                    command.title(),
+                    command.content(),
+                    command.maxPerson(),
+                    command.cheerClubId(),
+                    command.gameId(),
+                    gameComplete,
+                    command.preferredGender(),
+                    ageRange,
+                    command.completed(),
+                    LocalDateTime.now());
+        }
+        return Board.createFirstCome(
+                userId,
+                command.title(),
+                command.content(),
+                command.maxPerson(),
+                command.cheerClubId(),
+                command.gameId(),
+                gameComplete,
+                command.preferredGender(),
+                ageRange,
+                command.completed(),
+                LocalDateTime.now(),
+                command.firstComeOpenAt());
     }
 
     // 발행에 충분한 경기 정보인지 판정한다. 경기가 없으면 게임 BC 를 부르지 않는다.

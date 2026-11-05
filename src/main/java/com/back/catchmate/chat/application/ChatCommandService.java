@@ -143,6 +143,21 @@ public class ChatCommandService {
                 user);
     }
 
+    /** 선착순 취소 리스너 전용. 호출자의 트랜잭션에 참여한다. 스스로 나갔거나 강퇴됐으면 할 일이 없다. */
+    @Transactional
+    public void removeBoardChatRoomMember(Long boardId, Long userId) {
+        chatRoomRepository.findByBoardId(boardId).ifPresent(chatRoom -> chatRoomMemberRepository
+                .findByChatRoomIdAndUserId(chatRoom.getId(), userId)
+                .filter(ChatRoomMember::isActive)
+                .ifPresent(member -> {
+                    member.leave(LocalDateTime.now());
+                    chatMembershipCache.evict(chatRoom.getId(), userId);
+                    UserInfo user = userQueryApi.getInfo(userId);
+                    Long sequence = chatSequenceStore.current(chatRoom.getId());
+                    saveSystemMessage(ChatMessage.left(chatRoom, userId, user.nickName(), sequence), user);
+                }));
+    }
+
     public void flushReadSequences() {
         List<ReadSequence> readSequences = readSequenceBuffer.drainAll();
         if (readSequences.isEmpty()) {

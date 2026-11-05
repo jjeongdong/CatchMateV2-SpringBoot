@@ -78,6 +78,9 @@ public class Board extends BaseTimeEntity {
     @Column(nullable = false)
     private LocalDateTime liftUpDate;
 
+    // 값이 있으면 선착순 글이다. 기존 행이 깨지지 않게 nullable 로 둔다 (ddl-auto: update).
+    private LocalDateTime firstComeOpenAt;
+
     private LocalDateTime deletedAt;
 
     // 낙관적 락: 마지막 잔여석 동시 수락 시 currentPerson 갱신 충돌을 감지한다.
@@ -137,6 +140,35 @@ public class Board extends BaseTimeEntity {
         return board;
     }
 
+    public static Board createFirstCome(
+            Long writerId,
+            String title,
+            String content,
+            int maxPerson,
+            Long cheerClubId,
+            Long gameId,
+            boolean gameComplete,
+            String preferredGender,
+            PreferredAgeRange preferredAgeRange,
+            boolean completed,
+            LocalDateTime now,
+            LocalDateTime firstComeOpenAt) {
+        Board board = create(
+                writerId,
+                title,
+                content,
+                maxPerson,
+                cheerClubId,
+                gameId,
+                gameComplete,
+                preferredGender,
+                preferredAgeRange,
+                completed,
+                now);
+        board.firstComeOpenAt = firstComeOpenAt;
+        return board;
+    }
+
     public void edit(
             Long requesterId,
             String title,
@@ -150,6 +182,10 @@ public class Board extends BaseTimeEntity {
             boolean completed) {
         verifyWriter(requesterId);
         PreferredAgeRange normalized = normalize(preferredAgeRange);
+        // 참여가 진행 중인 글이 목록에서 사라지면 참여자가 들어갈 곳을 잃는다. 합류자 유무와 무관하게 막는다.
+        if (isFirstCome() && this.completed && !completed) {
+            throw new BoardNotEditableAfterEnrollException();
+        }
         // 신청자가 이미 합류했으면 모집 조건을 바꿀 수 없다. 제목·본문은 항상 고칠 수 있다.
         if (currentPerson > WRITER_ONLY
                 && isCriticalFieldChanged(maxPerson, cheerClubId, gameId, preferredGender, normalized, completed)) {
@@ -197,6 +233,17 @@ public class Board extends BaseTimeEntity {
             throw new BoardFullException();
         }
         this.currentPerson++;
+    }
+
+    // 작성자 자리는 돌려주지 않는다.
+    public void decreaseCurrentPerson() {
+        if (currentPerson > WRITER_ONLY) {
+            this.currentPerson--;
+        }
+    }
+
+    public boolean isFirstCome() {
+        return firstComeOpenAt != null;
     }
 
     public boolean isWrittenBy(Long userId) {

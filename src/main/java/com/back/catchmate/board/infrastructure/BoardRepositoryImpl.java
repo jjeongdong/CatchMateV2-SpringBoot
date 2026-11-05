@@ -32,6 +32,11 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
+    public Optional<Board> findById(Long boardId) {
+        return boardJpaRepository.findById(boardId);
+    }
+
+    @Override
     public Board getPublishedById(Long boardId) {
         return boardJpaRepository.findByIdAndCompletedTrue(boardId).orElseThrow(BoardNotFoundException::new);
     }
