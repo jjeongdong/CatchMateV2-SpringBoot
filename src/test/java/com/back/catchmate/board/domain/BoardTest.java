@@ -161,4 +161,63 @@ class BoardTest {
         assertThat(board.getCurrentPerson()).isEqualTo(2);
         assertThatThrownBy(board::increaseCurrentPerson).isInstanceOf(BoardFullException.class);
     }
+
+    @Test
+    @DisplayName("작성자만 남았으면 인원을 더 줄일 수 없다")
+    void decreaseStopsAtWriter() {
+        // given
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
+
+        // when
+        board.decreaseCurrentPerson();
+
+        // then
+        assertThat(board.getCurrentPerson()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("합류자가 있으면 인원을 한 명 줄인다")
+    void decreaseReleasesSeat() {
+        // given
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
+        board.increaseCurrentPerson();
+
+        // when
+        board.decreaseCurrentPerson();
+
+        // then
+        assertThat(board.getCurrentPerson()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("수정해도 선착순 오픈 시각은 유지된다")
+    void editKeepsFirstComeOpenAt() {
+        // given
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
+
+        // when
+        board.edit(1L, "제목", "내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), true);
+
+        // then
+        assertThat(board.getFirstComeOpenAt()).isEqualTo(NOW);
+        assertThat(board.isFirstCome()).isTrue();
+    }
+
+    @Test
+    @DisplayName("발행된 선착순 글은 합류자가 없어도 임시저장으로 되돌릴 수 없다")
+    void editCannotUnpublishFirstCome() {
+        // given
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
+
+        // when & then
+        assertThatThrownBy(() ->
+                        board.edit(1L, "제목", "내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), false))
+                .isInstanceOf(BoardNotEditableAfterEnrollException.class);
+    }
+
+    @Test
+    @DisplayName("승인제 글은 오픈 시각이 없다")
+    void approvalBoardIsNotFirstCome() {
+        assertThat(BoardFixture.published(10L, 1L).isFirstCome()).isFalse();
+    }
 }

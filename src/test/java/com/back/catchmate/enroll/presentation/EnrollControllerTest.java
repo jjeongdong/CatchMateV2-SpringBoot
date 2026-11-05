@@ -71,6 +71,27 @@ class EnrollControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/boards/{boardId}/first-come-enrolls 는 201")
+    void confirmFirstComeEnroll() throws Exception {
+        given(enrollCommandService.confirmFirstComeEnroll(1L, 10L, new EnrollCreateCommand("같이 가요")))
+                .willReturn(new EnrollCreateResult(100L, null));
+
+        mockMvc.perform(post("/api/boards/10/first-come-enrolls")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"같이 가요\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.enrollId").value(100));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/enrolls/{enrollId}/first-come 은 204")
+    void cancelFirstComeEnroll() throws Exception {
+        mockMvc.perform(delete("/api/enrolls/100/first-come")).andExpect(status().isNoContent());
+
+        then(enrollCommandService).should().cancelFirstComeEnroll(1L, 100L);
+    }
+
+    @Test
     @DisplayName("POST /api/enrolls/{enrollId}/accept 는 200")
     void acceptEnroll() throws Exception {
         given(enrollCommandService.acceptEnroll(1L, 100L)).willReturn(EnrollAcceptResult.of(100L));

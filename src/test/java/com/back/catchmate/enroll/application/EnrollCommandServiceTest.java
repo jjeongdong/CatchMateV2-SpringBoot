@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.never;
 
 import com.back.catchmate.board.application.BoardQueryApi;
+import com.back.catchmate.board.application.dto.api.BoardInfo;
 import com.back.catchmate.board.fixture.BoardFixture;
 import com.back.catchmate.enroll.application.dto.command.EnrollCreateCommand;
 import com.back.catchmate.enroll.application.dto.result.EnrollAcceptResult;
@@ -18,14 +19,17 @@ import com.back.catchmate.enroll.domain.Enroll;
 import com.back.catchmate.enroll.domain.EnrollAcceptIdempotencyStore;
 import com.back.catchmate.enroll.domain.EnrollRepository;
 import com.back.catchmate.enroll.domain.event.EnrollCancelledEvent;
+import com.back.catchmate.enroll.domain.event.EnrollFirstComeCancelledEvent;
 import com.back.catchmate.enroll.domain.event.EnrollRejectedEvent;
 import com.back.catchmate.enroll.domain.event.EnrollRequestedEvent;
 import com.back.catchmate.enroll.domain.exception.EnrollAcceptInProgressException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyPendingException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeOnlyException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotApplicantException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotBoardWriterException;
 import com.back.catchmate.enroll.fixture.EnrollFixture;
 import com.back.catchmate.user.application.UserQueryApi;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +56,9 @@ class EnrollCommandServiceTest {
 
     @Mock
     private EnrollAcceptExecutor enrollAcceptExecutor;
+
+    @Mock
+    private EnrollFirstComeExecutor enrollFirstComeExecutor;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -191,6 +198,36 @@ class EnrollCommandServiceTest {
     }
 
     @Test
+    @DisplayName("차단으로 지워지는 선착순 신청은 자리와 채팅방도 돌려주게 이벤트를 낸다")
+    void deleteAcceptedEnrollsBetweenReleasesFirstComeSeat() {
+        // given
+        Enroll firstCome = Enroll.createFirstCome(1L, BOARD, 2L, "d");
+        ReflectionTestUtils.setField(firstCome, "id", 100L);
+        given(enrollRepository.findAcceptedByApplicantIdAndOwnerId(1L, 2L)).willReturn(List.of(firstCome));
+
+        // when
+        enrollCommandService.deleteAcceptedEnrollsBetween(1L, 2L);
+
+        // then
+        then(enrollRepository).should().delete(firstCome);
+        then(eventPublisher).should().publishEvent(new EnrollFirstComeCancelledEvent(100L, BOARD, 1L, 2L));
+    }
+
+    @Test
+    @DisplayName("차단으로 지워지는 승인제 신청은 자리를 돌려주지 않는다 (기존 동작)")
+    void deleteAcceptedEnrollsBetweenKeepsApprovalBehavior() {
+        // given
+        Enroll accepted = EnrollFixture.pending(100L, 1L, BOARD, 2L);
+        given(enrollRepository.findAcceptedByApplicantIdAndOwnerId(1L, 2L)).willReturn(List.of(accepted));
+
+        // when
+        enrollCommandService.deleteAcceptedEnrollsBetween(1L, 2L);
+
+        // then
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
     @DisplayName("작성자가 읽음 처리하면 새 신청 표시가 꺼진다")
     void markEnrollAsRead() {
         Enroll enroll = EnrollFixture.pending(100L, APPLICANT, BOARD, WRITER);
@@ -199,5 +236,63 @@ class EnrollCommandServiceTest {
         enrollCommandService.markEnrollAsRead(WRITER, 100L);
 
         assertThat(enroll.isNewEnroll()).isFalse();
+    }
+
+    private static BoardInfo openFirstComeBoard() {
+        return BoardInfo.from(
+                BoardFixture.firstCome(BOARD, WRITER, LocalDateTime.now().minusMinutes(1)));
+    }
+
+    @Test
+    @DisplayName("선착순 참여는 트랜잭션 밖에서 DB 를 읽지 않는다. OSIV 가 읽은 엔티티와 커넥션을 요청 끝까지 유지하기 때문이다")
+    void confirmFirstComeReadsNothingOutsideTransaction() {
+        // given
+        EnrollCreateCommand command = new EnrollCreateCommand("같이 가요");
+        EnrollCreateResult expected = new EnrollCreateResult(100L, null);
+        given(enrollFirstComeExecutor.confirm(APPLICANT, BOARD, command)).willReturn(expected);
+
+        // when
+        EnrollCreateResult result = enrollCommandService.confirmFirstComeEnroll(APPLICANT, BOARD, command);
+
+        // then
+        assertThat(result).isEqualTo(expected);
+        then(boardQueryApi).shouldHaveNoInteractions();
+        then(userQueryApi).shouldHaveNoInteractions();
+        then(enrollRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("선착순 취소는 Executor 에 넘긴다")
+    void cancelFirstComeDelegates() {
+        // when
+        enrollCommandService.cancelFirstComeEnroll(APPLICANT, 100L);
+
+        // then
+        then(enrollFirstComeExecutor).should().cancel(APPLICANT, 100L);
+    }
+
+    @Test
+    @DisplayName("선착순 글에는 승인 신청을 할 수 없다")
+    void createEnrollRejectsFirstComeBoard() {
+        // given
+        given(boardQueryApi.getPublishedInfo(BOARD)).willReturn(openFirstComeBoard());
+
+        // when & then
+        assertThatThrownBy(() -> enrollCommandService.createEnroll(APPLICANT, BOARD, new EnrollCreateCommand("d")))
+                .isInstanceOf(EnrollFirstComeOnlyException.class);
+        then(enrollRepository).should(never()).save(any(Enroll.class));
+    }
+
+    @Test
+    @DisplayName("선착순 신청은 일반 취소로 지울 수 없다. 자리가 돌아오지 않기 때문이다")
+    void deleteEnrollRejectsFirstCome() {
+        // given
+        Enroll enroll = Enroll.createFirstCome(APPLICANT, BOARD, WRITER, "d");
+        given(enrollRepository.getById(100L)).willReturn(enroll);
+
+        // when & then
+        assertThatThrownBy(() -> enrollCommandService.deleteEnroll(APPLICANT, 100L))
+                .isInstanceOf(EnrollFirstComeOnlyException.class);
+        then(enrollRepository).should(never()).delete(enroll);
     }
 }

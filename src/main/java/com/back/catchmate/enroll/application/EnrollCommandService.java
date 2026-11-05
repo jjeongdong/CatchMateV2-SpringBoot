@@ -10,6 +10,7 @@ import com.back.catchmate.enroll.domain.Enroll;
 import com.back.catchmate.enroll.domain.EnrollAcceptIdempotencyStore;
 import com.back.catchmate.enroll.domain.EnrollRepository;
 import com.back.catchmate.enroll.domain.event.EnrollCancelledEvent;
+import com.back.catchmate.enroll.domain.event.EnrollFirstComeCancelledEvent;
 import com.back.catchmate.enroll.domain.event.EnrollRejectedEvent;
 import com.back.catchmate.enroll.domain.event.EnrollRequestedEvent;
 import com.back.catchmate.enroll.domain.exception.EnrollAcceptInProgressException;
@@ -28,6 +29,7 @@ public class EnrollCommandService {
     private final EnrollRepository enrollRepository;
     private final EnrollAcceptIdempotencyStore idempotencyStore;
     private final EnrollAcceptExecutor enrollAcceptExecutor;
+    private final EnrollFirstComeExecutor enrollFirstComeExecutor;
     private final ApplicationEventPublisher eventPublisher;
     private final UserQueryApi userQueryApi;
     private final BoardQueryApi boardQueryApi;
@@ -36,10 +38,21 @@ public class EnrollCommandService {
     public EnrollCreateResult createEnroll(Long userId, Long boardId, EnrollCreateCommand command) {
         userQueryApi.getInfo(userId); // 탈퇴 직후 토큰처럼 없는 사용자의 신청을 막는다 (옛 동작)
         BoardInfo board = boardQueryApi.getPublishedInfo(boardId);
+        Enroll.verifyApprovalBoard(board.firstComeOpenAt());
         enrollRepository.findByApplicantIdAndBoardId(userId, boardId).ifPresent(Enroll::preventReapply);
         Enroll enroll = enrollRepository.save(Enroll.create(userId, boardId, board.userId(), command.description()));
         eventPublisher.publishEvent(new EnrollRequestedEvent(enroll.getId(), boardId, userId, board.userId()));
         return EnrollCreateResult.from(enroll);
+    }
+
+    // 트랜잭션·재시도는 Executor 가 맡는다. OSIV 가 켜져 있어 여기서 DB 를 읽으면 그 엔티티와 커넥션이 요청 끝까지 유지된다.
+    // 그러면 트랜잭션이 낡은 인원을 보고 버전 충돌이 나므로, 사전 확인까지 Executor 의 트랜잭션 안에서 한다.
+    public EnrollCreateResult confirmFirstComeEnroll(Long userId, Long boardId, EnrollCreateCommand command) {
+        return enrollFirstComeExecutor.confirm(userId, boardId, command);
+    }
+
+    public void cancelFirstComeEnroll(Long userId, Long enrollId) {
+        enrollFirstComeExecutor.cancel(userId, enrollId);
     }
 
     // 트랜잭션·재시도는 Executor 가 맡는다. 여기에 트랜잭션을 두면 재시도가 같은 트랜잭션 안에서 돌아 의미가 없다.
@@ -69,6 +82,7 @@ public class EnrollCommandService {
     public void deleteEnroll(Long userId, Long enrollId) {
         Enroll enroll = enrollRepository.getById(enrollId);
         enroll.verifyApplicant(userId);
+        enroll.verifyNotFirstCome();
         enrollRepository.delete(enroll);
         eventPublisher.publishEvent(
                 new EnrollCancelledEvent(enrollId, enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
@@ -89,6 +103,13 @@ public class EnrollCommandService {
     public void deleteAcceptedEnrollsBetween(Long blockerId, Long blockedId) {
         enrollRepository
                 .findAcceptedByApplicantIdAndOwnerId(blockerId, blockedId)
-                .forEach(enrollRepository::delete);
+                .forEach(enroll -> {
+                    enrollRepository.delete(enroll);
+                    // 선착순 신청은 자리와 채팅방도 함께 돌려줘야 인원이 맞는다.
+                    if (enroll.isFirstCome()) {
+                        eventPublisher.publishEvent(new EnrollFirstComeCancelledEvent(
+                                enroll.getId(), enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
+                    }
+                });
     }
 }

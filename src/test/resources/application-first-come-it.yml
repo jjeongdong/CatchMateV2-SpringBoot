@@ -1,0 +1,74 @@
+# EnrollFirstComeConcurrencyIntegrationTest 전용. 접속 정보는 Testcontainers 가 채우고, 외부 연동은 호출되지 않는 더미 값이다.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.MySQLDialect
+  ai:
+    openai:
+      api-key: test-unused
+      chat:
+        options:
+          model: gpt-4.1
+      embedding:
+        options:
+          model: text-embedding-3-small
+
+jwt:
+  secretKey: "first-come-it-secret-key-must-be-long-enough-for-security-algorithms"
+  access:
+    expiration: 86400000
+    header: AccessToken
+  refresh:
+    expiration: 2592000000
+    header: RefreshToken
+  signup:
+    expiration: 600000
+
+oauth:
+  kakao:
+    client-id: test-unused
+    client-secret: test-unused
+    redirect-uri: http://localhost:8080/api/oauth/callback/kakao
+    authorize-url: https://kauth.kakao.com/oauth/authorize
+    token-url: https://kauth.kakao.com/oauth/token
+    user-info-url: https://kapi.kakao.com/v2/user/me
+  google:
+    client-id: test-unused
+    client-secret: test-unused
+    redirect-uri: http://localhost:8080/api/oauth/callback/google
+    authorize-url: https://accounts.google.com/o/oauth2/v2/auth
+    token-url: https://oauth2.googleapis.com/token
+    user-info-url: https://www.googleapis.com/oauth2/v3/userinfo
+    scope: openid email profile
+  frontend:
+    success-redirect: http://localhost:3000/auth/callback
+    signup-redirect: http://localhost:3000/signup
+
+cookie:
+  refresh:
+    name: refresh_token
+    domain:
+    secure: false
+    same-site: Lax
+    path: /api/auth
+    max-age-ms: 2592000000
+  oauth-state:
+    name: oauth_state
+    domain:
+    secure: false
+    same-site: Lax
+    path: /api/oauth
+    max-age-seconds: 300
+
+cors:
+  allowed-origins: http://localhost:3000
+
+aws:
+  region: ap-northeast-2
+  s3:
+    bucket: test-unused
+    publicBaseUrl: http://localhost/test-unused
+  credentials:
+    accessKeyId: test-unused
+    secretAccessKey: test-unused

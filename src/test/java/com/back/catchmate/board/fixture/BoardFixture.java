@@ -23,6 +23,26 @@ public final class BoardFixture {
         return board;
     }
 
+    // cheerClubId 1, gameId 100 인 발행 선착순 글
+    public static Board firstCome(Long boardId, Long writerId, LocalDateTime openAt) {
+        Board board = Board.createFirstCome(
+                writerId,
+                "단체 직관",
+                "3루 응원석",
+                4,
+                1L,
+                100L,
+                true,
+                "F",
+                PreferredAgeRange.of(List.of("20대")),
+                true,
+                NOW,
+                openAt);
+        ReflectionTestUtils.setField(board, "id", boardId);
+        ReflectionTestUtils.setField(board, "createdAt", NOW);
+        return board;
+    }
+
     public static Board draft(Long boardId, Long writerId) {
         Board board = Board.create(writerId, "임시", "", 4, null, null, false, null, null, false, NOW);
         ReflectionTestUtils.setField(board, "id", boardId);

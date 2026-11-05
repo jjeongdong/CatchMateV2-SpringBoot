@@ -7,12 +7,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyPendingException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyRejectedException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeBlockedException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeFullException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeNotOpenException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeOnlyException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotApplicantException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotBoardWriterException;
+import com.back.catchmate.enroll.domain.exception.EnrollNotFirstComeBoardException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotParticipantException;
 import com.back.catchmate.enroll.domain.exception.EnrollSelfNotAllowedException;
 import com.back.catchmate.enroll.fixture.EnrollFixture;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class EnrollTest {
@@ -20,6 +27,8 @@ class EnrollTest {
     private static final Long APPLICANT = 1L;
     private static final Long WRITER = 2L;
     private static final Long STRANGER = 3L;
+
+    private static final LocalDateTime OPEN_AT = LocalDateTime.of(2026, 10, 1, 12, 0);
 
     private static Enroll pending() {
         return EnrollFixture.pending(100L, APPLICANT, 10L, WRITER);
@@ -110,5 +119,93 @@ class EnrollTest {
         assertThatThrownBy(() -> enroll.verifyApplicant(WRITER)).isInstanceOf(EnrollNotApplicantException.class);
         assertThatCode(() -> enroll.verifyParticipant(WRITER)).doesNotThrowAnyException();
         assertThatThrownBy(() -> enroll.verifyParticipant(STRANGER)).isInstanceOf(EnrollNotParticipantException.class);
+    }
+
+    @Nested
+    @DisplayName("선착순 참여 사전 확인")
+    class VerifyFirstComeEnterable {
+        @Test
+        @DisplayName("오픈 시각 정각이면 통과한다")
+        void enterableAtOpenTime() {
+            assertThatCode(() -> Enroll.verifyFirstComeEnterable(APPLICANT, WRITER, OPEN_AT, false, false, OPEN_AT))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("오픈 1초 전에는 참여할 수 없다")
+        void throwsBeforeOpen() {
+            assertThatThrownBy(() -> Enroll.verifyFirstComeEnterable(
+                            APPLICANT, WRITER, OPEN_AT, false, false, OPEN_AT.minusSeconds(1)))
+                    .isInstanceOf(EnrollFirstComeNotOpenException.class);
+        }
+
+        @Test
+        @DisplayName("승인제 게시글에는 선착순 참여할 수 없다")
+        void throwsOnApprovalBoard() {
+            assertThatThrownBy(() -> Enroll.verifyFirstComeEnterable(APPLICANT, WRITER, null, false, false, OPEN_AT))
+                    .isInstanceOf(EnrollNotFirstComeBoardException.class);
+        }
+
+        @Test
+        @DisplayName("자기 글에는 참여할 수 없다")
+        void throwsOnSelf() {
+            assertThatThrownBy(() -> Enroll.verifyFirstComeEnterable(WRITER, WRITER, OPEN_AT, false, false, OPEN_AT))
+                    .isInstanceOf(EnrollSelfNotAllowedException.class);
+        }
+
+        @Test
+        @DisplayName("작성자와 차단 관계면 참여할 수 없다")
+        void throwsWhenBlocked() {
+            assertThatThrownBy(() -> Enroll.verifyFirstComeEnterable(APPLICANT, WRITER, OPEN_AT, false, true, OPEN_AT))
+                    .isInstanceOf(EnrollFirstComeBlockedException.class);
+        }
+
+        @Test
+        @DisplayName("마감된 글에는 참여할 수 없다")
+        void throwsWhenFull() {
+            assertThatThrownBy(() -> Enroll.verifyFirstComeEnterable(APPLICANT, WRITER, OPEN_AT, true, false, OPEN_AT))
+                    .isInstanceOf(EnrollFirstComeFullException.class);
+        }
+    }
+
+    @Test
+    @DisplayName("선착순 참여는 바로 확정된다")
+    void createFirstComeAccepted() {
+        Enroll enroll = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+
+        assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.ACCEPTED);
+        assertThat(enroll.isFirstCome()).isTrue();
+    }
+
+    @Test
+    @DisplayName("승인제 신청은 선착순이 아니다")
+    void approvalEnrollIsNotFirstCome() {
+        assertThat(pending().isFirstCome()).isFalse();
+    }
+
+    @Test
+    @DisplayName("선착순 신청은 작성자가 거절할 수 없다")
+    void cannotRejectFirstCome() {
+        Enroll enroll = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+
+        assertThatThrownBy(() -> enroll.reject(WRITER)).isInstanceOf(EnrollFirstComeOnlyException.class);
+    }
+
+    @Test
+    @DisplayName("선착순 글에는 승인 신청을 할 수 없다")
+    void verifyApprovalBoardRejectsFirstCome() {
+        assertThatThrownBy(() -> Enroll.verifyApprovalBoard(OPEN_AT)).isInstanceOf(EnrollFirstComeOnlyException.class);
+        assertThatCode(() -> Enroll.verifyApprovalBoard(null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("선착순 취소는 선착순 신청에만, 일반 취소는 승인제 신청에만 쓸 수 있다")
+    void verifyFirstComeKind() {
+        Enroll firstCome = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+
+        assertThatCode(firstCome::verifyFirstCome).doesNotThrowAnyException();
+        assertThatThrownBy(firstCome::verifyNotFirstCome).isInstanceOf(EnrollFirstComeOnlyException.class);
+        assertThatThrownBy(pending()::verifyFirstCome).isInstanceOf(EnrollNotFirstComeBoardException.class);
+        assertThatCode(pending()::verifyNotFirstCome).doesNotThrowAnyException();
     }
 }

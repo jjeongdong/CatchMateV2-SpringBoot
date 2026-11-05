@@ -13,7 +13,13 @@ public enum EnrollErrorCode implements ErrorCode {
     ENROLL_NOT_APPLICANT(ErrorType.FORBIDDEN, "본인의 신청만 취소할 수 있습니다."),
     ENROLL_NOT_PARTICIPANT(ErrorType.FORBIDDEN, "신청자 또는 게시글 작성자만 조회할 수 있습니다."),
     ENROLL_ACCEPT_IN_PROGRESS(ErrorType.CONFLICT, "이미 처리 중인 수락 요청입니다."),
-    ENROLL_ACCEPT_CONFLICT(ErrorType.CONFLICT, "동시 요청이 많아 수락 처리에 실패했습니다. 잠시 후 다시 시도해주세요.");
+    ENROLL_ACCEPT_CONFLICT(ErrorType.CONFLICT, "동시 요청이 많아 수락 처리에 실패했습니다. 잠시 후 다시 시도해주세요."),
+    ENROLL_NOT_FIRST_COME_BOARD(ErrorType.INVALID, "선착순 모집 게시글이 아닙니다."),
+    ENROLL_FIRST_COME_ONLY(ErrorType.INVALID, "선착순 모집 게시글의 참여는 승인 절차를 거치지 않습니다."),
+    ENROLL_FIRST_COME_NOT_OPEN(ErrorType.CONFLICT, "아직 모집이 시작되지 않았습니다."),
+    ENROLL_FIRST_COME_BLOCKED(ErrorType.FORBIDDEN, "차단 관계인 유저의 게시글에는 참여할 수 없습니다."),
+    ENROLL_FIRST_COME_FULL(ErrorType.CONFLICT, "선착순 모집이 마감되었습니다."),
+    ENROLL_FIRST_COME_CONFLICT(ErrorType.CONFLICT, "참여 요청이 많아 처리하지 못했습니다. 잠시 후 다시 시도해주세요.");
 
     private final ErrorType type;
     private final String message;

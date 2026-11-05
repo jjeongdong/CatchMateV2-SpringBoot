@@ -5,6 +5,7 @@ import static com.back.catchmate.enroll.domain.QEnroll.enroll;
 import com.back.catchmate.enroll.domain.AcceptStatus;
 import com.back.catchmate.enroll.domain.Enroll;
 import com.back.catchmate.enroll.domain.EnrollRepository;
+import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotFoundException;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.Collection;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -24,6 +26,19 @@ public class EnrollRepositoryImpl implements EnrollRepository {
     @Override
     public Enroll save(Enroll newEnroll) {
         return enrollJpaRepository.save(newEnroll);
+    }
+
+    @Override
+    public Enroll saveFirstCome(Enroll newEnroll) {
+        // 따닥 요청은 사전 확인을 함께 통과하고 유니크 제약에서 갈린다. 다른 무결성 오류까지 "이미 수락"으로 답하면 안 된다.
+        try {
+            return enrollJpaRepository.saveAndFlush(newEnroll);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getMostSpecificCause().getMessage().contains(Enroll.UNIQUE_APPLICANT_BOARD)) {
+                throw new EnrollAlreadyAcceptedException();
+            }
+            throw e;
+        }
     }
 
     @Override
