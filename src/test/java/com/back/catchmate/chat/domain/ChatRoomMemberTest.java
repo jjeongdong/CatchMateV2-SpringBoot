@@ -52,15 +52,6 @@ class ChatRoomMemberTest {
     }
 
     @Test
-    @DisplayName("안 읽은 수는 방 시퀀스와의 차이이고 음수가 되지 않는다")
-    void unreadCount() {
-        ChatRoomMember member = member();
-
-        assertThat(member.calculateUnreadCount(7L)).isEqualTo(4L);
-        assertThat(member.calculateUnreadCount(1L)).isZero();
-    }
-
-    @Test
     @DisplayName("알림을 끄고 켤 수 있다")
     void notificationToggle() {
         ChatRoomMember member = member();

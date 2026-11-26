@@ -86,6 +86,41 @@ class ChatQueryServiceTest {
         // given
         ChatRoom room = ChatFixture.room(ROOM_ID, 10L, 7);
         ChatRoomMember me = ChatFixture.member(1L, room, USER_ID, 3);
+        givenMyChatRoom(room, me);
+        // 순번 차이는 4 이지만 빈 순번이 있어 실제 메시지는 2 개다
+        given(chatMessageRepository.countUnreadTextByChatRoomIds(USER_ID, Map.of(ROOM_ID, 3L)))
+                .willReturn(Map.of(ROOM_ID, 2L));
+
+        // when
+        OffsetPageResult<ChatRoomResult> result = chatQueryService.getMyChatRooms(USER_ID, 0, 20);
+
+        // then
+        ChatRoomResult item = result.content().get(0);
+        assertThat(item.unreadCount()).isEqualTo(2L);
+        assertThat(item.isNotificationOn()).isTrue();
+        assertThat(item.lastMessage().content()).isEqualTo("안녕");
+        assertThat(item.board().title()).isEqualTo("직관");
+        then(gameQueryApi).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("안 읽은 메시지가 없는 방의 안 읽은 수는 0 이다")
+    void getMyChatRoomsWithoutUnread() {
+        // given
+        ChatRoom room = ChatFixture.room(ROOM_ID, 10L, 7);
+        ChatRoomMember me = ChatFixture.member(1L, room, USER_ID, 7);
+        givenMyChatRoom(room, me);
+        given(chatMessageRepository.countUnreadTextByChatRoomIds(USER_ID, Map.of(ROOM_ID, 7L)))
+                .willReturn(Map.of());
+
+        // when
+        OffsetPageResult<ChatRoomResult> result = chatQueryService.getMyChatRooms(USER_ID, 0, 20);
+
+        // then
+        assertThat(result.content().get(0).unreadCount()).isZero();
+    }
+
+    private void givenMyChatRoom(ChatRoom room, ChatRoomMember me) {
         given(chatRoomRepository.findAllByMemberUserId(USER_ID, 0L, 20)).willReturn(List.of(room));
         given(chatRoomRepository.countByMemberUserId(USER_ID)).willReturn(1L);
         given(chatMessageRepository.findLastTextByChatRoomIds(List.of(ROOM_ID)))
@@ -97,17 +132,6 @@ class ChatQueryServiceTest {
                         10L,
                         new BoardInfo(10L, "직관", "c", 4, 2, 9L, null, null, null, List.of(), true, null, null, null)));
         given(userQueryApi.getInfos(any())).willReturn(Map.of());
-
-        // when
-        OffsetPageResult<ChatRoomResult> result = chatQueryService.getMyChatRooms(USER_ID, 0, 20);
-
-        // then
-        ChatRoomResult item = result.content().get(0);
-        assertThat(item.unreadCount()).isEqualTo(4L);
-        assertThat(item.isNotificationOn()).isTrue();
-        assertThat(item.lastMessage().content()).isEqualTo("안녕");
-        assertThat(item.board().title()).isEqualTo("직관");
-        then(gameQueryApi).shouldHaveNoInteractions();
     }
 
     @Test

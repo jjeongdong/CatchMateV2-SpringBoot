@@ -5,6 +5,7 @@ import static com.back.catchmate.chat.domain.QChatMessage.chatMessage;
 import com.back.catchmate.chat.domain.ChatMessage;
 import com.back.catchmate.chat.domain.ChatMessageRepository;
 import com.back.catchmate.chat.domain.MessageType;
+import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.Collection;
@@ -86,6 +87,30 @@ public class ChatMessageRepositoryImpl implements ChatMessageRepository {
                 .fetch()
                 .stream()
                 .collect(Collectors.toMap(message -> message.getChatRoom().getId(), message -> message));
+    }
+
+    @Override
+    public Map<Long, Long> countUnreadTextByChatRoomIds(Long userId, Map<Long, Long> lastReadSequenceByChatRoomId) {
+        if (lastReadSequenceByChatRoomId.isEmpty()) {
+            return Map.of();
+        }
+        // 방마다 읽은 순번이 달라 (방 = ? AND 순번 > ?) 범위를 OR 로 묶어 한 번에 센다.
+        BooleanBuilder unreadRanges = new BooleanBuilder();
+        lastReadSequenceByChatRoomId.forEach((chatRoomId, lastReadSequence) -> unreadRanges.or(chatMessage
+                .chatRoom
+                .id
+                .eq(chatRoomId)
+                .and(chatMessage.messageType.eq(MessageType.TEXT))
+                .and(chatMessage.sequence.gt(lastReadSequence))));
+        return jpaQueryFactory
+                .select(chatMessage.chatRoom.id, chatMessage.count())
+                .from(chatMessage)
+                .where(unreadRanges, chatMessage.senderId.ne(userId))
+                .groupBy(chatMessage.chatRoom.id)
+                .fetch()
+                .stream()
+                .collect(
+                        Collectors.toMap(row -> row.get(chatMessage.chatRoom.id), row -> row.get(chatMessage.count())));
     }
 
     private BooleanExpression after(Long afterMessageId) {

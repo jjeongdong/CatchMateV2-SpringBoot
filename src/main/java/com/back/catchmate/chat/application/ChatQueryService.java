@@ -64,6 +64,11 @@ public class ChatQueryService {
                 chatRoomMemberRepository.findActiveByChatRoomIdsAndUserId(chatRoomIds, userId).stream()
                         .collect(Collectors.toMap(
                                 member -> member.getChatRoom().getId(), Function.identity(), (first, second) -> first));
+        Map<Long, Long> unreadByChatRoomId = chatMessageRepository.countUnreadTextByChatRoomIds(
+                userId,
+                myMemberByChatRoomId.values().stream()
+                        .collect(Collectors.toMap(
+                                member -> member.getChatRoom().getId(), ChatRoomMember::getLastReadSequence)));
         Map<Long, BoardView> boardById = loadBoards(chatRooms);
         Map<Long, UserInfo> senderById = loadSenders(lastMessageByChatRoomId.values());
         List<ChatRoomResult> content = chatRooms.stream()
@@ -75,7 +80,8 @@ public class ChatQueryService {
                             lastMessage != null
                                     ? ChatMessageResult.of(lastMessage, senderById.get(lastMessage.getSenderId()))
                                     : null,
-                            myMemberByChatRoomId.get(chatRoom.getId()));
+                            myMemberByChatRoomId.get(chatRoom.getId()),
+                            unreadByChatRoomId.getOrDefault(chatRoom.getId(), 0L));
                 })
                 .toList();
         return OffsetPageResult.of(content, page, size, totalElements);
