@@ -116,11 +116,6 @@ public class ChatRoomMember extends BaseTimeEntity {
         return this.readOnlyAt != null;
     }
 
-    public Long calculateUnreadCount(Long currentRoomSequence) {
-        long count = currentRoomSequence - this.lastReadSequence;
-        return count < 0 ? 0 : count;
-    }
-
     public MembershipSnapshot snapshot() {
         return new MembershipSnapshot(isActive(), isReadOnly());
     }

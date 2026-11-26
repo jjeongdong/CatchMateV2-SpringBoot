@@ -19,4 +19,8 @@ public interface ChatMessageRepository {
 
     // 방 ID → 그 방의 마지막 TEXT 메시지. TEXT 가 없는 방은 빠진다.
     Map<Long, ChatMessage> findLastTextByChatRoomIds(Collection<Long> chatRoomIds);
+
+    // 방 ID → 읽은 순번 이후에 남이 보낸 TEXT 메시지 수. 0인 방은 빠진다.
+    // 순번 차이로 세면 저장에 실패해 비어 버린 순번까지 세어지므로 실제 메시지를 센다.
+    Map<Long, Long> countUnreadTextByChatRoomIds(Long userId, Map<Long, Long> lastReadSequenceByChatRoomId);
 }

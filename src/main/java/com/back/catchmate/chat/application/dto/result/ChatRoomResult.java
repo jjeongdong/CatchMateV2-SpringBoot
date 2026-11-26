@@ -21,12 +21,16 @@ public record ChatRoomResult(
         LocalDateTime createdAt) {
 
     public static ChatRoomResult of(
-            ChatRoom chatRoom, BoardView board, ChatMessageResult lastMessage, ChatRoomMember myMember) {
+            ChatRoom chatRoom,
+            BoardView board,
+            ChatMessageResult lastMessage,
+            ChatRoomMember myMember,
+            long unreadCount) {
         return new ChatRoomResult(
                 chatRoom.getId(),
                 board,
                 lastMessage,
-                myMember != null ? myMember.calculateUnreadCount(chatRoom.getLastMessageSequence()) : 0L,
+                unreadCount,
                 chatRoom.getChatRoomImageUrl(),
                 myMember != null && myMember.isNotificationOn(),
                 myMember != null && myMember.isReadOnly(),

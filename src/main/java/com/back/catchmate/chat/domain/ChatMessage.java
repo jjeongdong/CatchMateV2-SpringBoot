@@ -29,7 +29,11 @@ import org.hibernate.annotations.SQLRestriction;
                     columnList = "chat_room_id, deleted_at, chat_message_id DESC"),
             @Index(
                     name = "idx_chat_messages_room_type_deleted_id",
-                    columnList = "chat_room_id, message_type, deleted_at, chat_message_id DESC")
+                    columnList = "chat_room_id, message_type, deleted_at, chat_message_id DESC"),
+            // 안 읽은 수 집계용. sender_id 까지 넣어 테이블을 읽지 않고 인덱스만으로 센다.
+            @Index(
+                    name = "idx_chat_messages_room_type_deleted_seq_sender",
+                    columnList = "chat_room_id, message_type, deleted_at, sequence, sender_id")
         })
 @SQLRestriction("deleted_at IS NULL")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

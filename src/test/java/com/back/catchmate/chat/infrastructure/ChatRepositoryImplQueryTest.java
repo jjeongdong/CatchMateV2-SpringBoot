@@ -103,6 +103,28 @@ class ChatRepositoryImplQueryTest {
     }
 
     @Test
+    @DisplayName("안 읽은 수는 읽은 순번 이후의 실제 TEXT 메시지만 세고, 빈 순번·시스템 메시지·내 메시지는 빼며, 0인 방은 빠진다")
+    void unreadCounts() {
+        // given
+        ChatRoom room = chatRoomRepository.save(ChatRoom.create(10L));
+        ChatRoom readRoom = chatRoomRepository.save(ChatRoom.create(11L));
+        chatMessageRepository.save(ChatMessage.text(room, 2L, "읽음", 5L));
+        // 순번 6 은 저장 실패로 비었다
+        chatMessageRepository.save(ChatMessage.text(room, 2L, "안 읽음", 7L));
+        chatMessageRepository.save(ChatMessage.joined(room, 3L, "민수", 7L));
+        chatMessageRepository.save(ChatMessage.text(room, 1L, "내 메시지", 8L));
+        chatMessageRepository.save(ChatMessage.text(room, 3L, "안 읽음", 9L));
+        chatMessageRepository.save(ChatMessage.text(readRoom, 2L, "읽음", 3L));
+
+        // when
+        Map<Long, Long> unreadByRoom =
+                chatMessageRepository.countUnreadTextByChatRoomIds(1L, Map.of(room.getId(), 5L, readRoom.getId(), 3L));
+
+        // then
+        assertThat(unreadByRoom).containsExactly(Map.entry(room.getId(), 2L));
+    }
+
+    @Test
     @DisplayName("내 채팅방 목록은 활성 멤버인 방만 최신 생성순으로 세고 페이징한다")
     void roomsByMember() {
         // given
