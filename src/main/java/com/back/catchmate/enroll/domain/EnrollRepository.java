@@ -9,6 +9,9 @@ public interface EnrollRepository {
 
     Enroll save(Enroll enroll);
 
+    // 즉시 INSERT 한다. 같은 (신청자, 게시글) 동시 요청은 유니크 제약에서 갈리며 EnrollAlreadyAcceptedException 이 된다.
+    Enroll saveFirstCome(Enroll enroll);
+
     void delete(Enroll enroll);
 
     // 없으면 EnrollNotFoundException

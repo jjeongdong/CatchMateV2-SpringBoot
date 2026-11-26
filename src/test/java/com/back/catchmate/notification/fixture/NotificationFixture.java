@@ -61,6 +61,6 @@ public final class NotificationFixture {
     }
 
     public static BoardInfo board(Long boardId, String title, Long gameId) {
-        return new BoardInfo(boardId, title, "내용", 4, 1, 9L, 1L, gameId, "N", List.of(), true, NOW, NOW);
+        return new BoardInfo(boardId, title, "내용", 4, 1, 9L, 1L, gameId, "N", List.of(), true, NOW, NOW, null);
     }
 }

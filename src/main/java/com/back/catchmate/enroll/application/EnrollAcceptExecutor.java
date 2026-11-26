@@ -18,10 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 신청 수락의 트랜잭션 + 낙관적 락 재시도 경계.
  *
- * <p>수락 이벤트를 board 의 BEFORE_COMMIT 리스너가 같은 트랜잭션에서 받아 인원을 늘린다. 마지막 잔여석을 동시에
- * 수락하면 board 의 currentPerson 갱신에서 {@code @Version} 충돌이 나고, {@code @Retryable} 이 커밋 시점의
- * {@link ObjectOptimisticLockingFailureException} 을 잡아 새 트랜잭션으로 최대 3회 재시도한다. 재시도 때 board 를
- * 다시 읽으므로 이미 정원이 찼다면 {@code Board.increaseCurrentPerson()} 이 BoardFullException 을 던져 수락까지 롤백한다.
+ * <p>수락 이벤트를 board 의 BEFORE_COMMIT 리스너가 같은 트랜잭션에서 받아 원자적 UPDATE 로 인원을 늘린다. 마지막
+ * 잔여석을 동시에 수락하면 늦은 쪽이 0행이 되어 BoardFullException 으로 수락까지 롤백한다. {@code @Retryable} 은
+ * 신청 행의 {@code @Version} 충돌({@link ObjectOptimisticLockingFailureException})을 새 트랜잭션으로 최대 3회 재시도한다.
  *
  * <p>멱등성 선점은 재시도마다 다시 하면 안 되므로 {@link EnrollCommandService} 에 두고, 이 클래스는 재시도가 필요한
  * 트랜잭션 본문만 맡는다. {@code @Retryable} 이 {@code @Transactional} 바깥에서 감싸도록 별도 빈으로 나눴다.

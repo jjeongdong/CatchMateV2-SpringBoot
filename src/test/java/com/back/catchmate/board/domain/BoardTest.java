@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
-import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
 import com.back.catchmate.board.domain.exception.BoardNotWriterException;
@@ -15,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class BoardTest {
 
@@ -64,7 +64,7 @@ class BoardTest {
     void editRejectsCriticalChangeAfterEnroll() {
         // given
         Board board = BoardFixture.published(10L, 1L);
-        board.increaseCurrentPerson();
+        ReflectionTestUtils.setField(board, "currentPerson", 2);
 
         // when & then
         assertThatThrownBy(() -> board.edit(
@@ -77,7 +77,7 @@ class BoardTest {
     void editAllowsTextChangeAfterEnroll() {
         // given
         Board board = BoardFixture.published(10L, 1L);
-        board.increaseCurrentPerson();
+        ReflectionTestUtils.setField(board, "currentPerson", 2);
 
         // when
         board.edit(1L, "새 제목", "새 내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), true);
@@ -151,14 +151,34 @@ class BoardTest {
     }
 
     @Test
-    @DisplayName("정원이 차면 인원을 늘릴 수 없다")
-    void increaseCurrentPersonRejectsWhenFull() {
+    @DisplayName("수정해도 선착순 오픈 시각은 유지된다")
+    void editKeepsFirstComeOpenAt() {
         // given
-        Board board = Board.create(1L, "t", "c", 2, 1L, 100L, true, null, null, true, NOW);
-        board.increaseCurrentPerson();
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
+
+        // when
+        board.edit(1L, "제목", "내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), true);
+
+        // then
+        assertThat(board.getFirstComeOpenAt()).isEqualTo(NOW);
+        assertThat(board.isFirstCome()).isTrue();
+    }
+
+    @Test
+    @DisplayName("발행된 선착순 글은 합류자가 없어도 임시저장으로 되돌릴 수 없다")
+    void editCannotUnpublishFirstCome() {
+        // given
+        Board board = BoardFixture.firstCome(10L, 1L, NOW);
 
         // when & then
-        assertThat(board.getCurrentPerson()).isEqualTo(2);
-        assertThatThrownBy(board::increaseCurrentPerson).isInstanceOf(BoardFullException.class);
+        assertThatThrownBy(() ->
+                        board.edit(1L, "제목", "내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), false))
+                .isInstanceOf(BoardNotEditableAfterEnrollException.class);
+    }
+
+    @Test
+    @DisplayName("승인제 글은 오픈 시각이 없다")
+    void approvalBoardIsNotFirstCome() {
+        assertThat(BoardFixture.published(10L, 1L).isFirstCome()).isFalse();
     }
 }

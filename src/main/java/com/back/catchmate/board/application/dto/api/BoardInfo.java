@@ -18,7 +18,8 @@ public record BoardInfo(
         List<String> preferredAgeRange,
         boolean completed,
         LocalDateTime createdAt,
-        LocalDateTime liftUpDate) {
+        LocalDateTime liftUpDate,
+        LocalDateTime firstComeOpenAt) {
     public static BoardInfo from(Board board) {
         return new BoardInfo(
                 board.getId(),
@@ -33,6 +34,7 @@ public record BoardInfo(
                 board.getPreferredAgeRange().asList(),
                 board.isCompleted(),
                 board.getCreatedAt(),
-                board.getLiftUpDate());
+                board.getLiftUpDate(),
+                board.getFirstComeOpenAt());
     }
 }

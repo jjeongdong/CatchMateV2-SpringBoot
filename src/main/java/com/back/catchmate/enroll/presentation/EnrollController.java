@@ -42,6 +42,21 @@ public class EnrollController implements EnrollApiDocs {
     }
 
     @Override
+    @PostMapping("/boards/{boardId}/first-come-enrolls")
+    public ResponseEntity<EnrollCreateResult> confirmFirstComeEnroll(
+            @AuthUser Long userId, @PathVariable Long boardId, @RequestBody EnrollCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(enrollCommandService.confirmFirstComeEnroll(userId, boardId, request.toCommand()));
+    }
+
+    @Override
+    @DeleteMapping("/enrolls/{enrollId}/first-come")
+    public ResponseEntity<Void> cancelFirstComeEnroll(@AuthUser Long userId, @PathVariable Long enrollId) {
+        enrollCommandService.cancelFirstComeEnroll(userId, enrollId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     @GetMapping("/enrolls/{enrollId}")
     public ResponseEntity<EnrollDetailResult> getEnroll(@AuthUser Long userId, @PathVariable Long enrollId) {
         return ResponseEntity.ok(enrollQueryService.getEnroll(userId, enrollId));

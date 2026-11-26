@@ -27,6 +27,16 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
+    public int increaseCurrentPersonIfAvailable(Long boardId) {
+        return boardJpaRepository.increaseCurrentPersonIfAvailable(boardId);
+    }
+
+    @Override
+    public int decreaseCurrentPersonKeepingWriter(Long boardId) {
+        return boardJpaRepository.decreaseCurrentPersonKeepingWriter(boardId);
+    }
+
+    @Override
     public Board getById(Long boardId) {
         return boardJpaRepository.findById(boardId).orElseThrow(BoardNotFoundException::new);
     }

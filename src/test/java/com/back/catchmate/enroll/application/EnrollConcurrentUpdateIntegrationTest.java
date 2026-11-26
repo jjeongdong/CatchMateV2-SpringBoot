@@ -73,6 +73,9 @@ class EnrollConcurrentUpdateIntegrationTest {
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
     @MockitoBean
+    private EnrollFirstComeExecutor enrollFirstComeExecutor;
+
+    @MockitoBean
     private GameQueryApi gameQueryApi;
 
     @MockitoBean

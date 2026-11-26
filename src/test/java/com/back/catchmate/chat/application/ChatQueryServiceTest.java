@@ -94,7 +94,8 @@ class ChatQueryServiceTest {
                 .willReturn(List.of(me));
         given(boardQueryApi.getInfos(List.of(10L)))
                 .willReturn(Map.of(
-                        10L, new BoardInfo(10L, "직관", "c", 4, 2, 9L, null, null, null, List.of(), true, null, null)));
+                        10L,
+                        new BoardInfo(10L, "직관", "c", 4, 2, 9L, null, null, null, List.of(), true, null, null, null)));
         given(userQueryApi.getInfos(any())).willReturn(Map.of());
 
         // when

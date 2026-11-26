@@ -1,6 +1,7 @@
 package com.back.catchmate.board.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -14,6 +15,8 @@ import com.back.catchmate.board.application.dto.result.BoardLiftUpResult;
 import com.back.catchmate.board.domain.Board;
 import com.back.catchmate.board.domain.BoardRepository;
 import com.back.catchmate.board.domain.event.BoardCompletedEvent;
+import com.back.catchmate.board.domain.exception.BoardFullException;
+import com.back.catchmate.board.domain.exception.BoardNotFoundException;
 import com.back.catchmate.board.fixture.BoardFixture;
 import com.back.catchmate.game.application.GameQueryApi;
 import com.back.catchmate.game.application.dto.api.GameInfo;
@@ -23,6 +26,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -66,7 +70,7 @@ class BoardCommandServiceTest {
         given(boardRepository.findDraftByWriterId(1L)).willReturn(Optional.of(draft));
         given(gameQueryApi.getInfo(100L)).willReturn(completeGame());
         saveAssignsId(10L);
-        BoardCreateCommand command = new BoardCreateCommand("t", "c", 4, 1L, null, List.of("20대"), 100L, true);
+        BoardCreateCommand command = new BoardCreateCommand("t", "c", 4, 1L, null, List.of("20대"), 100L, true, null);
 
         // when
         BoardCreateResult result = boardCommandService.createBoard(1L, command);
@@ -85,11 +89,93 @@ class BoardCommandServiceTest {
         saveAssignsId(10L);
 
         // when
-        boardCommandService.createBoard(1L, new BoardCreateCommand("t", "", 4, null, null, null, null, false));
+        boardCommandService.createBoard(1L, new BoardCreateCommand("t", "", 4, null, null, null, null, false, null));
 
         // then
         then(gameQueryApi).shouldHaveNoInteractions();
         then(eventPublisher).should(never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("오픈 시각이 있으면 선착순 글로 만든다")
+    void createFirstComeBoard() {
+        // given
+        given(boardRepository.findDraftByWriterId(1L)).willReturn(Optional.empty());
+        given(gameQueryApi.getInfo(100L)).willReturn(completeGame());
+        saveAssignsId(10L);
+        LocalDateTime openAt = LocalDateTime.of(2026, 10, 1, 12, 0);
+        BoardCreateCommand command = new BoardCreateCommand("t", "c", 500, 1L, null, List.of(), 100L, true, openAt);
+
+        // when
+        boardCommandService.createBoard(1L, command);
+
+        // then
+        ArgumentCaptor<Board> saved = ArgumentCaptor.forClass(Board.class);
+        then(boardRepository).should().save(saved.capture());
+        assertThat(saved.getValue().isFirstCome()).isTrue();
+        assertThat(saved.getValue().getFirstComeOpenAt()).isEqualTo(openAt);
+    }
+
+    @Test
+    @DisplayName("오픈 시각이 없으면 승인제 글로 만든다")
+    void createApprovalBoard() {
+        // given
+        given(boardRepository.findDraftByWriterId(1L)).willReturn(Optional.empty());
+        saveAssignsId(10L);
+
+        // when
+        boardCommandService.createBoard(1L, new BoardCreateCommand("t", "", 4, null, null, null, null, false, null));
+
+        // then
+        ArgumentCaptor<Board> saved = ArgumentCaptor.forClass(Board.class);
+        then(boardRepository).should().save(saved.capture());
+        assertThat(saved.getValue().isFirstCome()).isFalse();
+    }
+
+    @Test
+    @DisplayName("빈자리가 있으면 원자적 UPDATE 로 인원을 늘린다")
+    void increaseCurrentPerson() {
+        // given
+        given(boardRepository.increaseCurrentPersonIfAvailable(10L)).willReturn(1);
+
+        // when
+        boardCommandService.increaseCurrentPerson(10L);
+
+        // then
+        then(boardRepository).should(never()).getById(10L);
+    }
+
+    @Test
+    @DisplayName("갱신된 행이 없고 글이 있으면 마감이다")
+    void increaseCurrentPersonFull() {
+        // given
+        given(boardRepository.increaseCurrentPersonIfAvailable(10L)).willReturn(0);
+        given(boardRepository.getById(10L)).willReturn(BoardFixture.published(10L, 1L));
+
+        // when & then
+        assertThatThrownBy(() -> boardCommandService.increaseCurrentPerson(10L)).isInstanceOf(BoardFullException.class);
+    }
+
+    @Test
+    @DisplayName("갱신된 행이 없고 글도 없으면 게시글 없음이다")
+    void increaseCurrentPersonDeleted() {
+        // given
+        given(boardRepository.increaseCurrentPersonIfAvailable(10L)).willReturn(0);
+        given(boardRepository.getById(10L)).willThrow(new BoardNotFoundException());
+
+        // when & then
+        assertThatThrownBy(() -> boardCommandService.increaseCurrentPerson(10L))
+                .isInstanceOf(BoardNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("선착순 자리 복구는 원자적 UPDATE 로 인원을 줄인다")
+    void releaseSeat() {
+        // when
+        boardCommandService.releaseFirstComeSeat(10L);
+
+        // then
+        then(boardRepository).should().decreaseCurrentPersonKeepingWriter(10L);
     }
 
     @Test

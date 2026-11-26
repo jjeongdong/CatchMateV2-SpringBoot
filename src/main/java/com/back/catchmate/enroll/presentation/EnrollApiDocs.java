@@ -27,6 +27,13 @@ public interface EnrollApiDocs {
     ResponseEntity<EnrollCreateResult> createEnroll(
             @Parameter(hidden = true) Long userId, Long boardId, @Valid EnrollCreateRequest request);
 
+    @Operation(summary = "선착순 참여", description = "오픈 시각부터 먼저 참여한 순서로 바로 확정됩니다. 마감이나 오픈 전이면 409 입니다. (201)")
+    ResponseEntity<EnrollCreateResult> confirmFirstComeEnroll(
+            @Parameter(hidden = true) Long userId, Long boardId, @Valid EnrollCreateRequest request);
+
+    @Operation(summary = "선착순 참여 취소", description = "자리가 바로 돌아오고 채팅방에서 나갑니다. 같은 글에 다시 참여할 수 없습니다. (204)")
+    ResponseEntity<Void> cancelFirstComeEnroll(@Parameter(hidden = true) Long userId, Long enrollId);
+
     @Operation(summary = "직관 신청 단일 상세 조회", description = "신청자 또는 게시글 작성자만 조회할 수 있습니다. 읽음 처리는 별도 API 로 요청하세요.")
     ResponseEntity<EnrollDetailResult> getEnroll(@Parameter(hidden = true) Long userId, Long enrollId);
 

@@ -23,7 +23,8 @@ public record BoardDetailResult(
         Long chatRoomId,
         ClubView cheerClub,
         GameView game,
-        WriterView user) {
+        WriterView user,
+        LocalDateTime firstComeOpenAt) {
     public static BoardDetailResult of(
             Board board,
             boolean bookMarked,
@@ -48,6 +49,7 @@ public record BoardDetailResult(
                 chatRoomId,
                 cheerClub,
                 game,
-                writer);
+                writer,
+                board.getFirstComeOpenAt());
     }
 }

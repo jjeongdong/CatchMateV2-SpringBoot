@@ -40,6 +40,7 @@ import com.back.catchmate.chat.fixture.ChatFixture;
 import com.back.catchmate.user.application.UserQueryApi;
 import com.back.catchmate.user.application.dto.api.UserInfo;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -303,6 +304,75 @@ class ChatCommandServiceTest {
     }
 
     @Test
+    @DisplayName("선착순 취소로 멤버를 내보내면 비활성화하고 캐시를 비운 뒤 퇴장 메시지를 저장한다")
+    void removeBoardChatRoomMember() {
+        // given
+        ChatRoom room = ChatFixture.room(ROOM_ID, 10L, 3);
+        ChatRoomMember member = ChatFixture.member(1L, room, USER_ID, 3);
+        given(chatRoomRepository.findByBoardId(10L)).willReturn(Optional.of(room));
+        given(chatRoomMemberRepository.findByChatRoomIdAndUserId(ROOM_ID, USER_ID))
+                .willReturn(Optional.of(member));
+        given(userQueryApi.getInfo(USER_ID)).willReturn(user(USER_ID, "철수"));
+        given(chatSequenceStore.current(ROOM_ID)).willReturn(3L);
+        saveReturnsWithId();
+
+        // when
+        chatCommandService.removeBoardChatRoomMember(10L, USER_ID);
+
+        // then
+        assertThat(member.isActive()).isFalse();
+        then(chatMembershipCache).should().evict(ROOM_ID, USER_ID);
+        then(chatMessageRepository).should().save(any(ChatMessage.class));
+    }
+
+    @Test
+    @DisplayName("채팅방이 없으면 선착순 취소의 퇴장 처리는 아무것도 하지 않는다")
+    void removeBoardChatRoomMemberWithoutRoom() {
+        // given
+        given(chatRoomRepository.findByBoardId(10L)).willReturn(Optional.empty());
+
+        // when
+        chatCommandService.removeBoardChatRoomMember(10L, USER_ID);
+
+        // then
+        then(chatMessageRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("멤버가 없으면 선착순 취소의 퇴장 처리는 아무것도 하지 않는다")
+    void removeBoardChatRoomMemberWithoutMember() {
+        // given
+        ChatRoom room = ChatFixture.room(ROOM_ID, 10L, 3);
+        given(chatRoomRepository.findByBoardId(10L)).willReturn(Optional.of(room));
+        given(chatRoomMemberRepository.findByChatRoomIdAndUserId(ROOM_ID, USER_ID))
+                .willReturn(Optional.empty());
+
+        // when
+        chatCommandService.removeBoardChatRoomMember(10L, USER_ID);
+
+        // then
+        then(chatMessageRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("이미 나간 멤버면 선착순 취소의 퇴장 처리는 메시지를 남기지 않는다")
+    void removeBoardChatRoomMemberAlreadyLeft() {
+        // given
+        ChatRoom room = ChatFixture.room(ROOM_ID, 10L, 3);
+        ChatRoomMember member = ChatFixture.member(1L, room, USER_ID, 3);
+        member.leave(LocalDateTime.of(2026, 1, 1, 12, 0));
+        given(chatRoomRepository.findByBoardId(10L)).willReturn(Optional.of(room));
+        given(chatRoomMemberRepository.findByChatRoomIdAndUserId(ROOM_ID, USER_ID))
+                .willReturn(Optional.of(member));
+
+        // when
+        chatCommandService.removeBoardChatRoomMember(10L, USER_ID);
+
+        // then
+        then(chatMessageRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
     @DisplayName("버퍼 반영이 실패하면 꺼낸 값을 버퍼로 되돌린다")
     void flushRestoresOnFailure() {
         // given
@@ -335,6 +405,6 @@ class ChatCommandServiceTest {
     }
 
     private static BoardInfo board(Long boardId, Long writerId) {
-        return new BoardInfo(boardId, "t", "c", 4, 1, writerId, 1L, 100L, null, List.of(), true, null, null);
+        return new BoardInfo(boardId, "t", "c", 4, 1, writerId, 1L, 100L, null, List.of(), true, null, null, null);
     }
 }

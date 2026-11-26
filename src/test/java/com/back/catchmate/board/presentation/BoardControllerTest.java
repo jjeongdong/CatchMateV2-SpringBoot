@@ -66,7 +66,8 @@ class BoardControllerTest {
     @DisplayName("POST /api/boards 는 201 과 생성된 게시글 ID 를 돌려준다")
     void createBoard() throws Exception {
         // given
-        given(boardCommandService.createBoard(1L, new BoardCreateCommand("t", null, 0, null, null, null, null, false)))
+        given(boardCommandService.createBoard(
+                        1L, new BoardCreateCommand("t", null, 0, null, null, null, null, false, null)))
                 .willReturn(new BoardCreateResult(10L, null));
 
         // when & then
