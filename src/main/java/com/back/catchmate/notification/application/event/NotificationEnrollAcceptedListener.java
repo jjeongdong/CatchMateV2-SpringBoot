@@ -3,6 +3,8 @@ package com.back.catchmate.notification.application.event;
 import com.back.catchmate.enroll.domain.event.EnrollAcceptedEvent;
 import com.back.catchmate.notification.application.EnrollNotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -14,6 +16,8 @@ public class NotificationEnrollAcceptedListener {
     private final EnrollNotificationService enrollNotificationService;
 
     // 수락과 같은 트랜잭션에서 알림·아웃박스를 쌓아야 "수락은 됐는데 알림이 없는" 상태가 생기지 않는다 (아웃박스 원자성).
+    // 게시글 행 락 밖에서 저장하도록 인원 UPDATE 리스너보다 먼저 돈다.
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handle(EnrollAcceptedEvent event) {
         enrollNotificationService.saveOnEnrollAccepted(

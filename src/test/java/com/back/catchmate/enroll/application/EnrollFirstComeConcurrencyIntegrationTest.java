@@ -17,6 +17,7 @@ import com.back.catchmate.chat.infrastructure.ChatRoomJpaRepository;
 import com.back.catchmate.chat.infrastructure.ChatRoomMemberJpaRepository;
 import com.back.catchmate.enroll.application.dto.command.EnrollCreateCommand;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeConflictException;
 import com.back.catchmate.enroll.infrastructure.EnrollJpaRepository;
 import com.back.catchmate.global.error.BusinessException;
 import com.back.catchmate.user.domain.User;
@@ -34,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -183,12 +185,16 @@ class EnrollFirstComeConcurrencyIntegrationTest {
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
         CountDownLatch start = new CountDownLatch(1);
         Queue<Throwable> unexpected = new ConcurrentLinkedQueue<>();
+        AtomicInteger conflicts = new AtomicInteger();
         List<Future<Boolean>> futures = new ArrayList<>();
         for (Callable<Boolean> task : tasks) {
             futures.add(pool.submit(() -> {
                 start.await();
                 try {
                     return task.call();
+                } catch (EnrollFirstComeConflictException e) {
+                    conflicts.incrementAndGet();
+                    return false;
                 } catch (BusinessException e) {
                     return false;
                 } catch (Exception e) {
@@ -205,10 +211,10 @@ class EnrollFirstComeConcurrencyIntegrationTest {
             }
         }
         pool.shutdown();
-        return new Result(success, List.copyOf(unexpected));
+        return new Result(success, conflicts.get(), List.copyOf(unexpected));
     }
 
-    private record Result(int success, List<Throwable> unexpected) {}
+    private record Result(int success, int conflicts, List<Throwable> unexpected) {}
 
     // 트랜잭션 A 가 열린 채로 다른 트랜잭션을 먼저 커밋시키는 데 쓴다. 같은 스레드면 A 에 합류해 버린다.
     private void commitInOtherThread(Runnable work) {
@@ -231,6 +237,37 @@ class EnrollFirstComeConcurrencyIntegrationTest {
         assertThat(result.success()).isBetween(1, 10);
         assertThat(currentPerson(boardId)).isEqualTo(1 + result.success());
         assertInvariants(boardId);
+    }
+
+    @Test
+    @DisplayName("경합이 심해도 자리가 남아 있는 동안에는 충돌로 거절하지 않는다")
+    void neverRejectsWhileSeatsRemain() throws Exception {
+        // given (전원이 자리를 얻을 수 있는 정원이라 거절이 있으면 곧 기준 위반이다)
+        Long boardId = firstComeBoard(user(), 41);
+        List<Callable<Boolean>> tasks = new ArrayList<>();
+        users(40).forEach(userId -> tasks.add(confirm(userId, boardId)));
+
+        // when
+        Result result = runAll(tasks);
+
+        // then
+        assertThat(result.unexpected()).isEmpty();
+        assertThat(result.conflicts()).isZero();
+        assertThat(result.success()).isEqualTo(40);
+        assertInvariants(boardId);
+    }
+
+    @Test
+    @DisplayName("작성자만 남은 글은 자리를 돌려줘도 인원이 줄지 않는다")
+    void releaseKeepsWriterSeat() {
+        // given
+        Long boardId = firstComeBoard(user(), 5);
+
+        // when
+        boardCommandService.releaseFirstComeSeat(boardId);
+
+        // then
+        assertThat(currentPerson(boardId)).isEqualTo(1);
     }
 
     @Test

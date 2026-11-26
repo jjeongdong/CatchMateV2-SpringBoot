@@ -2,7 +2,6 @@ package com.back.catchmate.board.domain;
 
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
-import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
 import com.back.catchmate.board.domain.exception.BoardNotWriterException;
@@ -83,7 +82,7 @@ public class Board extends BaseTimeEntity {
 
     private LocalDateTime deletedAt;
 
-    // 낙관적 락: 마지막 잔여석 동시 수락 시 currentPerson 갱신 충돌을 감지한다.
+    // 낙관적 락: 먼저 읽어 둔 글 수정이 그사이의 인원 변경을 덮어쓰지 못하게 한다. 인원 UPDATE 도 이 값을 올린다.
     // primitive long(NOT NULL) — ddl-auto:update 로 컬럼 추가 시 기존 행이 0으로 채워져 NULL-version 오동작을 피한다.
     @Version
     private long version;
@@ -226,20 +225,6 @@ public class Board extends BaseTimeEntity {
     public void delete(Long requesterId, LocalDateTime now) {
         verifyWriter(requesterId);
         this.deletedAt = now;
-    }
-
-    public void increaseCurrentPerson() {
-        if (currentPerson >= maxPerson) {
-            throw new BoardFullException();
-        }
-        this.currentPerson++;
-    }
-
-    // 작성자 자리는 돌려주지 않는다.
-    public void decreaseCurrentPerson() {
-        if (currentPerson > WRITER_ONLY) {
-            this.currentPerson--;
-        }
     }
 
     public boolean isFirstCome() {

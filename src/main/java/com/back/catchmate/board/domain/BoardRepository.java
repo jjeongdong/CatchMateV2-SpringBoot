@@ -8,11 +8,14 @@ public interface BoardRepository {
 
     Board save(Board board);
 
+    // 정원 확인과 증가를 한 문장으로 한다. 삭제됐거나 정원이 찼으면 0 을 돌려준다.
+    int increaseCurrentPersonIfAvailable(Long boardId);
+
+    // 작성자 자리는 돌려주지 않는다. 삭제됐거나 작성자만 남았으면 0 을 돌려준다.
+    int decreaseCurrentPersonKeepingWriter(Long boardId);
+
     // 임시저장 글도 포함. 없으면 BoardNotFoundException
     Board getById(Long boardId);
-
-    // 임시저장 글도 포함. 삭제된 글은 빈 값이다.
-    Optional<Board> findById(Long boardId);
 
     // 발행 글만. 없으면 BoardNotFoundException
     Board getPublishedById(Long boardId);

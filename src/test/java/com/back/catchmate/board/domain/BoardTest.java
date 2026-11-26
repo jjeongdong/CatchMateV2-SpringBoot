@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
-import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
 import com.back.catchmate.board.domain.exception.BoardNotWriterException;
@@ -15,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class BoardTest {
 
@@ -64,7 +64,7 @@ class BoardTest {
     void editRejectsCriticalChangeAfterEnroll() {
         // given
         Board board = BoardFixture.published(10L, 1L);
-        board.increaseCurrentPerson();
+        ReflectionTestUtils.setField(board, "currentPerson", 2);
 
         // when & then
         assertThatThrownBy(() -> board.edit(
@@ -77,7 +77,7 @@ class BoardTest {
     void editAllowsTextChangeAfterEnroll() {
         // given
         Board board = BoardFixture.published(10L, 1L);
-        board.increaseCurrentPerson();
+        ReflectionTestUtils.setField(board, "currentPerson", 2);
 
         // when
         board.edit(1L, "새 제목", "새 내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), true);
@@ -148,45 +148,6 @@ class BoardTest {
         assertThatThrownBy(() -> board.delete(2L, NOW)).isInstanceOf(BoardNotWriterException.class);
         board.delete(1L, NOW);
         assertThat(board.getDeletedAt()).isEqualTo(NOW);
-    }
-
-    @Test
-    @DisplayName("정원이 차면 인원을 늘릴 수 없다")
-    void increaseCurrentPersonRejectsWhenFull() {
-        // given
-        Board board = Board.create(1L, "t", "c", 2, 1L, 100L, true, null, null, true, NOW);
-        board.increaseCurrentPerson();
-
-        // when & then
-        assertThat(board.getCurrentPerson()).isEqualTo(2);
-        assertThatThrownBy(board::increaseCurrentPerson).isInstanceOf(BoardFullException.class);
-    }
-
-    @Test
-    @DisplayName("작성자만 남았으면 인원을 더 줄일 수 없다")
-    void decreaseStopsAtWriter() {
-        // given
-        Board board = BoardFixture.firstCome(10L, 1L, NOW);
-
-        // when
-        board.decreaseCurrentPerson();
-
-        // then
-        assertThat(board.getCurrentPerson()).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("합류자가 있으면 인원을 한 명 줄인다")
-    void decreaseReleasesSeat() {
-        // given
-        Board board = BoardFixture.firstCome(10L, 1L, NOW);
-        board.increaseCurrentPerson();
-
-        // when
-        board.decreaseCurrentPerson();
-
-        // then
-        assertThat(board.getCurrentPerson()).isEqualTo(1);
     }
 
     @Test

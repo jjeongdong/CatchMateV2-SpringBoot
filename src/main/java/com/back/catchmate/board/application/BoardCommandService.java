@@ -9,6 +9,7 @@ import com.back.catchmate.board.domain.Board;
 import com.back.catchmate.board.domain.BoardRepository;
 import com.back.catchmate.board.domain.PreferredAgeRange;
 import com.back.catchmate.board.domain.event.BoardCompletedEvent;
+import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.game.application.GameQueryApi;
 import com.back.catchmate.game.application.dto.api.GameInfo;
 import java.time.LocalDateTime;
@@ -71,16 +72,19 @@ public class BoardCommandService {
         boardRepository.getById(boardId).delete(userId, LocalDateTime.now());
     }
 
-    /** enroll 수락 이벤트 리스너 전용. 낙관적 락(@Version) 충돌 지점이다. */
+    /** enroll 수락 이벤트 리스너 전용. 갱신된 행이 없으면 글이 있는지로 마감과 삭제를 가른다. */
     @Transactional
     public void increaseCurrentPerson(Long boardId) {
-        boardRepository.getById(boardId).increaseCurrentPerson();
+        if (boardRepository.increaseCurrentPersonIfAvailable(boardId) == 0) {
+            boardRepository.getById(boardId);
+            throw new BoardFullException();
+        }
     }
 
     /** enroll 선착순 취소 이벤트 리스너 전용. 삭제된 글은 돌려줄 자리가 없어 그냥 끝낸다. */
     @Transactional
     public void releaseFirstComeSeat(Long boardId) {
-        boardRepository.findById(boardId).ifPresent(Board::decreaseCurrentPerson);
+        boardRepository.decreaseCurrentPersonKeepingWriter(boardId);
     }
 
     private Board newBoard(Long userId, BoardCreateCommand command) {

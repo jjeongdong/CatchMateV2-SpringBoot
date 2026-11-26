@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 선착순 참여·취소의 트랜잭션과 재시도 경계. {@code @Retryable} 이 {@code @Transactional} 바깥에서 감싸도록 별도 빈으로 나눴다.
  *
- * <p>수락과 같은 이벤트를 써서 인원·채팅·알림을 한 트랜잭션에서 처리한다. 정원은 게시글 인원 갱신이 최종 판정한다.
- * {@link ConcurrencyFailureException} 은 버전 충돌과 데드락을 함께 포함하며, 둘 다 새 트랜잭션에서 다시 판단하면 된다.
+ * <p>수락과 같은 이벤트를 써서 인원·채팅·알림을 한 트랜잭션에서 처리한다. 정원은 게시글의 원자적 UPDATE 가 최종 판정한다.
+ * {@link ConcurrencyFailureException} 은 락 대기 초과, 데드락, 취소의 버전 충돌을 포함하며 모두 새 트랜잭션에서 다시 판단하면 된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,7 +49,7 @@ public class EnrollFirstComeExecutor {
         BoardInfo board = boardQueryApi.getPublishedInfo(boardId);
         boolean blocked =
                 userQueryApi.isBlocked(board.userId(), userId) || userQueryApi.isBlocked(userId, board.userId());
-        // 읽은 인원은 마감 요청을 쓰기 없이 빨리 돌려보내는 용도다. 정원의 최종 판단은 인원 갱신이 한다.
+        // 읽은 인원은 마감 요청을 쓰기 없이 빨리 돌려보내는 용도다. 정원의 최종 판단은 원자적 UPDATE 가 한다.
         Enroll.verifyFirstComeEnterable(
                 userId,
                 board.userId(),
