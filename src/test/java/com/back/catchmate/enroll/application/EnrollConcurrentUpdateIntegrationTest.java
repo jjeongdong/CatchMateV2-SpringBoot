@@ -8,7 +8,7 @@ import static org.mockito.BDDMockito.willAnswer;
 
 import com.back.catchmate.board.application.BoardCommandService;
 import com.back.catchmate.board.application.BoardQueryApi;
-import com.back.catchmate.board.application.event.BoardEnrollAcceptedListener;
+import com.back.catchmate.board.application.event.BoardEnrollSeatClaimedListener;
 import com.back.catchmate.board.domain.Board;
 import com.back.catchmate.board.infrastructure.BoardJpaRepository;
 import com.back.catchmate.board.infrastructure.BoardRepositoryImpl;
@@ -59,7 +59,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
     EnrollRepositoryImpl.class,
     BoardCommandService.class,
     BoardRepositoryImpl.class,
-    BoardEnrollAcceptedListener.class
+    BoardEnrollSeatClaimedListener.class
 })
 @Testcontainers(disabledWithoutDocker = true)
 class EnrollConcurrentUpdateIntegrationTest {

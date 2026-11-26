@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
 
 import com.back.catchmate.enroll.application.dto.result.EnrollAcceptResult;
 import com.back.catchmate.enroll.domain.AcceptStatus;
 import com.back.catchmate.enroll.domain.Enroll;
 import com.back.catchmate.enroll.domain.EnrollRepository;
 import com.back.catchmate.enroll.domain.event.EnrollAcceptedEvent;
+import com.back.catchmate.enroll.domain.event.EnrollSeatClaimedEvent;
 import com.back.catchmate.enroll.domain.exception.EnrollAcceptConflictException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotBoardWriterException;
@@ -18,6 +20,7 @@ import com.back.catchmate.global.error.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,7 +53,9 @@ class EnrollAcceptExecutorTest {
         // then
         assertThat(result.enrollId()).isEqualTo(100L);
         assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.ACCEPTED);
-        then(eventPublisher).should().publishEvent(new EnrollAcceptedEvent(100L, 10L, 1L, 2L));
+        InOrder order = inOrder(eventPublisher);
+        then(eventPublisher).should(order).publishEvent(new EnrollSeatClaimedEvent(10L));
+        then(eventPublisher).should(order).publishEvent(new EnrollAcceptedEvent(100L, 10L, 1L, 2L));
     }
 
     @Test

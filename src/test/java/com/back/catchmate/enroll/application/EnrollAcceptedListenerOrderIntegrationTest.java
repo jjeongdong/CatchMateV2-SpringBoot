@@ -31,7 +31,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-// 게시글 행 락을 쥐는 시간이 리스너 순서에 달려 있어, 실제 트랜잭션 동기화 순서로 확인한다.
+// 남은 boards 외래키와의 데드락을 피하려면 인원 UPDATE 가 첫 쓰기여야 해서, 실제 리스너 실행 순서로 확인한다.
 @SpringBootTest(classes = CatchmateApplication.class)
 @ActiveProfiles("first-come-it")
 @Testcontainers(disabledWithoutDocker = true)
@@ -52,7 +52,7 @@ class EnrollAcceptedListenerOrderIntegrationTest {
     @Autowired
     private EnrollCommandService enrollCommandService;
 
-    @Autowired
+    @MockitoSpyBean
     private ChatCommandService chatCommandService;
 
     @Autowired
@@ -93,8 +93,8 @@ class EnrollAcceptedListenerOrderIntegrationTest {
     }
 
     @Test
-    @DisplayName("선착순 참여는 알림을 먼저 저장하고 인원 UPDATE 를 마지막에 실행한다")
-    void increasesCurrentPersonAfterSavingNotification() {
+    @DisplayName("선착순 참여는 인원 UPDATE 를 채팅 입장·알림 저장보다 먼저 실행한다")
+    void increasesCurrentPersonBeforeOtherWrites() {
         // given
         Long writerId = user();
         Long applicantId = user();
@@ -105,10 +105,11 @@ class EnrollAcceptedListenerOrderIntegrationTest {
 
         // then
         assertThat(result).isNotNull();
-        InOrder order = inOrder(enrollNotificationService, boardCommandService);
+        InOrder order = inOrder(boardCommandService, chatCommandService, enrollNotificationService);
+        then(boardCommandService).should(order).increaseCurrentPerson(boardId);
+        then(chatCommandService).should(order).addBoardChatRoomMember(boardId, applicantId);
         then(enrollNotificationService)
                 .should(order)
                 .saveOnEnrollAccepted(any(), eq(boardId), eq(applicantId), eq(writerId));
-        then(boardCommandService).should(order).increaseCurrentPerson(boardId);
     }
 }

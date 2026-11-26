@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.back.catchmate.board.application.BoardCommandService;
-import com.back.catchmate.board.application.event.BoardEnrollAcceptedListener;
+import com.back.catchmate.board.application.event.BoardEnrollSeatClaimedListener;
 import com.back.catchmate.board.domain.Board;
 import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.board.infrastructure.BoardJpaRepository;
@@ -48,7 +48,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
     EnrollRepositoryImpl.class,
     BoardCommandService.class,
     BoardRepositoryImpl.class,
-    BoardEnrollAcceptedListener.class
+    BoardEnrollSeatClaimedListener.class
 })
 @Testcontainers(disabledWithoutDocker = true)
 class EnrollAcceptCapacityIntegrationTest {

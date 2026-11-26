@@ -72,7 +72,7 @@ public class BoardCommandService {
         boardRepository.getById(boardId).delete(userId, LocalDateTime.now());
     }
 
-    /** enroll 수락 이벤트 리스너 전용. 갱신된 행이 없으면 글이 있는지로 마감과 삭제를 가른다. */
+    /** enroll 자리 차지 이벤트 리스너 전용. 갱신된 행이 없으면 글이 있는지로 마감과 삭제를 가른다. */
     @Transactional
     public void increaseCurrentPerson(Long boardId) {
         if (boardRepository.increaseCurrentPersonIfAvailable(boardId) == 0) {

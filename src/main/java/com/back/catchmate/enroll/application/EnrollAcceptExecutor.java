@@ -4,6 +4,7 @@ import com.back.catchmate.enroll.application.dto.result.EnrollAcceptResult;
 import com.back.catchmate.enroll.domain.Enroll;
 import com.back.catchmate.enroll.domain.EnrollRepository;
 import com.back.catchmate.enroll.domain.event.EnrollAcceptedEvent;
+import com.back.catchmate.enroll.domain.event.EnrollSeatClaimedEvent;
 import com.back.catchmate.enroll.domain.exception.EnrollAcceptConflictException;
 import com.back.catchmate.global.error.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 신청 수락의 트랜잭션 + 낙관적 락 재시도 경계.
  *
- * <p>수락 이벤트를 board 의 BEFORE_COMMIT 리스너가 같은 트랜잭션에서 받아 원자적 UPDATE 로 인원을 늘린다. 마지막
+ * <p>자리 차지 이벤트를 board 의 동기 리스너가 같은 트랜잭션에서 받아 원자적 UPDATE 로 인원을 늘린다. 마지막
  * 잔여석을 동시에 수락하면 늦은 쪽이 0행이 되어 BoardFullException 으로 수락까지 롤백한다. {@code @Retryable} 은
  * 신청 행의 {@code @Version} 충돌({@link ObjectOptimisticLockingFailureException})을 새 트랜잭션으로 최대 3회 재시도한다.
  *
@@ -41,6 +42,12 @@ public class EnrollAcceptExecutor {
     @Transactional
     public EnrollAcceptResult accept(Long userId, Long enrollId) {
         Enroll enroll = enrollRepository.getById(enrollId);
+        enroll.verifyAcceptable(userId);
+        // 신청 상태 UPDATE·채팅·알림 INSERT 보다 먼저 자리를 차지한다. 이들은 boards 외래키 검사로 게시글 행에 공유 락을 잡아
+        // (신청 UPDATE 도 board_id 가 든 인덱스를 고치므로 검사한다), 인원 UPDATE 가 뒤에 오면 동시 수락끼리 데드락이 난다.
+        eventPublisher.publishEvent(new EnrollSeatClaimedEvent(enroll.getBoardId()));
+        // 인원 UPDATE 가 영속성 컨텍스트를 비워 위 엔티티는 준영속이라, 다시 읽어 바꿔야 변경이 저장된다.
+        enroll = enrollRepository.getById(enrollId);
         enroll.accept(userId);
         eventPublisher.publishEvent(
                 new EnrollAcceptedEvent(enrollId, enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
