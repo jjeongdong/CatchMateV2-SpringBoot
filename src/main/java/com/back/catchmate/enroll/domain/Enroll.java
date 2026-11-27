@@ -148,11 +148,16 @@ public class Enroll extends BaseTimeEntity {
     }
 
     public void accept(Long requesterId) {
+        verifyAcceptable(requesterId);
+        this.acceptStatus = AcceptStatus.ACCEPTED;
+    }
+
+    // 상태를 바꾸기 전에 자리부터 차지해야 하는 수락 흐름에서, 자리 차지보다 거절 사유가 먼저 드러나게 따로 연다.
+    public void verifyAcceptable(Long requesterId) {
         verifyBoardWriter(requesterId);
         if (acceptStatus == AcceptStatus.ACCEPTED) {
             throw new EnrollAlreadyAcceptedException();
         }
-        this.acceptStatus = AcceptStatus.ACCEPTED;
     }
 
     public void reject(Long requesterId) {

@@ -65,6 +65,20 @@ class EnrollTest {
     }
 
     @Test
+    @DisplayName("수락 가능 여부 확인은 수락과 같은 규칙으로 막고 상태를 바꾸지 않는다")
+    void verifyAcceptable() {
+        // given
+        Enroll enroll = pending();
+
+        // when & then
+        assertThatThrownBy(() -> enroll.verifyAcceptable(APPLICANT)).isInstanceOf(EnrollNotBoardWriterException.class);
+        enroll.verifyAcceptable(WRITER);
+        assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.PENDING);
+        enroll.accept(WRITER);
+        assertThatThrownBy(() -> enroll.verifyAcceptable(WRITER)).isInstanceOf(EnrollAlreadyAcceptedException.class);
+    }
+
+    @Test
     @DisplayName("거절된 신청도 수락할 수 있다 (옛 동작)")
     void acceptAfterReject() {
         Enroll enroll = pending();

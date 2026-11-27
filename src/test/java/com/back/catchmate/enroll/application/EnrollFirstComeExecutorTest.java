@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 
 import com.back.catchmate.board.application.BoardQueryApi;
@@ -18,6 +19,7 @@ import com.back.catchmate.enroll.domain.EnrollRepository;
 import com.back.catchmate.enroll.domain.event.EnrollAcceptedEvent;
 import com.back.catchmate.enroll.domain.event.EnrollCancelledEvent;
 import com.back.catchmate.enroll.domain.event.EnrollFirstComeCancelledEvent;
+import com.back.catchmate.enroll.domain.event.EnrollSeatClaimedEvent;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyPendingException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeBlockedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeFullException;
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -78,7 +81,7 @@ class EnrollFirstComeExecutorTest {
     }
 
     @Test
-    @DisplayName("참여하면 확정 상태로 저장하고 수락 이벤트를 내서 인원·채팅·알림을 같은 트랜잭션에 묶는다")
+    @DisplayName("참여하면 자리를 먼저 차지한 뒤 확정 상태로 저장하고 수락 이벤트를 낸다")
     void confirmSavesAcceptedAndPublishes() {
         // given
         given(boardQueryApi.getPublishedInfo(BOARD)).willReturn(openBoard());
@@ -90,9 +93,11 @@ class EnrollFirstComeExecutorTest {
 
         // then
         ArgumentCaptor<Enroll> saved = ArgumentCaptor.forClass(Enroll.class);
-        then(enrollRepository).should().saveFirstCome(saved.capture());
+        InOrder order = inOrder(eventPublisher, enrollRepository);
+        then(eventPublisher).should(order).publishEvent(new EnrollSeatClaimedEvent(BOARD));
+        then(enrollRepository).should(order).saveFirstCome(saved.capture());
+        then(eventPublisher).should(order).publishEvent(new EnrollAcceptedEvent(100L, BOARD, APPLICANT, WRITER));
         assertThat(saved.getValue().getAcceptStatus()).isEqualTo(AcceptStatus.ACCEPTED);
-        then(eventPublisher).should().publishEvent(new EnrollAcceptedEvent(100L, BOARD, APPLICANT, WRITER));
     }
 
     @Test
