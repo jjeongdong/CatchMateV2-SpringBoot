@@ -104,7 +104,7 @@ class BoardCommandServiceTest {
         given(gameQueryApi.getInfo(100L)).willReturn(completeGame());
         saveAssignsId(10L);
         LocalDateTime openAt = LocalDateTime.of(2026, 10, 1, 12, 0);
-        BoardCreateCommand command = new BoardCreateCommand("t", "c", 500, 1L, null, List.of(), 100L, true, openAt);
+        BoardCreateCommand command = new BoardCreateCommand("t", "c", 100, 1L, null, List.of(), 100L, true, openAt);
 
         // when
         boardCommandService.createBoard(1L, command);

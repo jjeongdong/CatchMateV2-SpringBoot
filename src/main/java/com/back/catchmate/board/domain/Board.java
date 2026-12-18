@@ -2,6 +2,7 @@ package com.back.catchmate.board.domain;
 
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
+import com.back.catchmate.board.domain.exception.BoardFirstComeMaxPersonExceededException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
 import com.back.catchmate.board.domain.exception.BoardNotWriterException;
@@ -38,6 +39,8 @@ public class Board extends BaseTimeEntity {
     private static final int LIFT_UP_INTERVAL_DAYS = 3;
     // 작성자 본인이 1명으로 시작하므로, 이보다 많으면 수락된 신청자가 있다.
     private static final int WRITER_ONLY = 1;
+    // 작성자를 포함한 선착순 모집 상한. 참여마다 같은 게시글 행을 갱신하므로 부하를 측정한 정원까지만 연다.
+    private static final int FIRST_COME_MAX_PERSON = 100;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -152,6 +155,7 @@ public class Board extends BaseTimeEntity {
             boolean completed,
             LocalDateTime now,
             LocalDateTime firstComeOpenAt) {
+        verifyFirstComeMaxPerson(maxPerson);
         Board board = create(
                 writerId,
                 title,
@@ -189,6 +193,9 @@ public class Board extends BaseTimeEntity {
         if (currentPerson > WRITER_ONLY
                 && isCriticalFieldChanged(maxPerson, cheerClubId, gameId, preferredGender, normalized, completed)) {
             throw new BoardNotEditableAfterEnrollException();
+        }
+        if (isFirstCome()) {
+            verifyFirstComeMaxPerson(maxPerson);
         }
         this.title = title;
         this.content = content;
@@ -233,6 +240,12 @@ public class Board extends BaseTimeEntity {
 
     public boolean isWrittenBy(Long userId) {
         return this.userId.equals(userId);
+    }
+
+    private static void verifyFirstComeMaxPerson(int maxPerson) {
+        if (maxPerson > FIRST_COME_MAX_PERSON) {
+            throw new BoardFirstComeMaxPersonExceededException();
+        }
     }
 
     private void verifyWriter(Long requesterId) {

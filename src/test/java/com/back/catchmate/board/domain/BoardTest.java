@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
+import com.back.catchmate.board.domain.exception.BoardFirstComeMaxPersonExceededException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
 import com.back.catchmate.board.domain.exception.BoardNotWriterException;
@@ -13,6 +14,7 @@ import com.back.catchmate.board.fixture.BoardFixture;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -174,6 +176,38 @@ class BoardTest {
         assertThatThrownBy(() ->
                         board.edit(1L, "제목", "내용", 4, 1L, 100L, true, "F", PreferredAgeRange.of(List.of("20대")), false))
                 .isInstanceOf(BoardNotEditableAfterEnrollException.class);
+    }
+
+    @Nested
+    @DisplayName("선착순 모집 인원 상한")
+    class FirstComeMaxPerson {
+        private static Board firstCome(int maxPerson) {
+            return Board.createFirstCome(1L, "t", "c", maxPerson, 1L, 100L, true, null, null, true, NOW, NOW);
+        }
+
+        @Test
+        @DisplayName("작성자를 포함해 100명까지 만들 수 있다")
+        void allowsLimit() {
+            assertThat(firstCome(100).getMaxPerson()).isEqualTo(100);
+        }
+
+        @Test
+        @DisplayName("100명을 넘기면 만들 수 없다")
+        void throwsWhenCreatingOverLimit() {
+            assertThatThrownBy(() -> firstCome(101)).isInstanceOf(BoardFirstComeMaxPersonExceededException.class);
+        }
+
+        @Test
+        @DisplayName("수정으로도 100명을 넘길 수 없고 기존 값이 남는다")
+        void throwsWhenEditingOverLimit() {
+            // given
+            Board board = firstCome(100);
+
+            // when & then
+            assertThatThrownBy(() -> board.edit(1L, "t", "c", 101, 1L, 100L, true, null, null, true))
+                    .isInstanceOf(BoardFirstComeMaxPersonExceededException.class);
+            assertThat(board.getMaxPerson()).isEqualTo(100);
+        }
     }
 
     @Test
