@@ -77,13 +77,16 @@ public class EnrollFirstComeExecutor {
     @Transactional
     public void cancel(Long userId, Long enrollId) {
         Enroll enroll = enrollRepository.getById(enrollId);
-        enroll.verifyApplicant(userId);
-        enroll.verifyFirstCome();
-        enrollRepository.delete(enroll);
+        enroll.verifyFirstComeCancelable(userId);
         eventPublisher.publishEvent(
                 new EnrollCancelledEvent(enrollId, enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
+        // 자리 반환(게시글 인원 UPDATE)이 트랜잭션의 첫 쓰기여야 한다. 상태를 먼저 바꾸면 (board_id, accept_status) 인덱스
+        // 항목이 바뀌어 남은 boards 외래키 검사가 게시글 행 공유 락을 먼저 잡고, 동시 취소끼리 데드락이 난다.
         eventPublisher.publishEvent(new EnrollFirstComeCancelledEvent(
                 enrollId, enroll.getBoardId(), enroll.getUserId(), enroll.getBoardOwnerId()));
+        // 인원 UPDATE 가 영속성 컨텍스트를 비워(clearAutomatically) 앞서 읽은 신청은 분리됐다. 다시 읽어야 변경이 저장된다.
+        // 같은 트랜잭션의 일관된 읽기라 버전은 처음 읽은 값이고, 그사이 다른 취소가 커밋했으면 버전 충돌로 재시도된다.
+        enrollRepository.getById(enrollId).cancelFirstCome(userId);
     }
 
     @Recover

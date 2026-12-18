@@ -19,7 +19,7 @@ public interface EnrollRepository {
 
     Optional<Enroll> findByApplicantIdAndBoardId(Long applicantId, Long boardId);
 
-    // 최신 신청순 (등록 시각 내림차순 → id 내림차순)
+    // 최신 신청순 (등록 시각 내림차순 → id 내림차순). 취소한 선착순 참여는 뺀다.
     List<Enroll> findAllByApplicantId(Long applicantId, long offset, int limit);
 
     long countByApplicantId(Long applicantId);
@@ -41,7 +41,9 @@ public interface EnrollRepository {
 
     List<Enroll> findAcceptedByApplicantIdAndOwnerId(Long applicantId, Long ownerId);
 
+    // 취소한 선착순 참여는 행이 남아도 지워진 신청처럼 뺀다. 알림은 취소된 신청의 상태를 없음으로 다뤄 왔다.
     Map<Long, AcceptStatus> findAcceptStatusesByIds(Collection<Long> enrollIds);
 
+    // 취소한 선착순 참여면 empty
     Optional<AcceptStatus> findAcceptStatusById(Long enrollId);
 }

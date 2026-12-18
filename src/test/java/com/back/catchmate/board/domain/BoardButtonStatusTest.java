@@ -15,7 +15,8 @@ class BoardButtonStatusTest {
                 "2, NULL, APPLY",
                 "2, PENDING, CANCEL",
                 "2, REJECTED, REJECTED",
-                "2, ACCEPTED, VIEW_CHAT"
+                "2, ACCEPTED, VIEW_CHAT",
+                "2, CANCELLED, CANCELLED"
             },
             nullValues = "NULL")
     @DisplayName("작성자(1)·신청 상태별 버튼은 옛 매핑과 같다")

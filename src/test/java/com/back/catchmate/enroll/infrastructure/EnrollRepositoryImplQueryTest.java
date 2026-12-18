@@ -79,4 +79,24 @@ class EnrollRepositoryImplQueryTest {
                 .containsEntry(second.getId(), AcceptStatus.ACCEPTED);
         assertThat(enrollRepository.findAcceptStatusById(second.getId())).contains(AcceptStatus.ACCEPTED);
     }
+
+    @Test
+    @DisplayName("취소한 선착순 참여는 보낸 신청 목록·개수와 상태 조회에서 빠지고, 재참여 확인용 단건 조회에는 남는다")
+    void cancelledFirstComeHidden() {
+        // given
+        Enroll active = enrollRepository.save(Enroll.create(1L, 10L, 9L, "a"));
+        Enroll cancelled = Enroll.createFirstCome(1L, 11L, 9L, "b");
+        cancelled.cancelFirstCome(1L);
+        enrollRepository.save(cancelled);
+
+        // when & then
+        assertThat(enrollRepository.findAllByApplicantId(1L, 0, 10))
+                .extracting(Enroll::getId)
+                .containsExactly(active.getId());
+        assertThat(enrollRepository.countByApplicantId(1L)).isEqualTo(1);
+        assertThat(enrollRepository.findAcceptStatusesByIds(List.of(active.getId(), cancelled.getId())))
+                .containsOnlyKeys(active.getId());
+        assertThat(enrollRepository.findAcceptStatusById(cancelled.getId())).isEmpty();
+        assertThat(enrollRepository.findByApplicantIdAndBoardId(1L, 11L)).isPresent();
+    }
 }

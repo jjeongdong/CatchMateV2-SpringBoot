@@ -160,8 +160,8 @@ class EnrollFirstComeExecutorTest {
     }
 
     @Test
-    @DisplayName("취소하면 신청을 지우고 일반 취소 알림과 자리 복구 이벤트를 모두 낸다")
-    void cancelDeletesAndPublishesBoth() {
+    @DisplayName("취소하면 신청을 지우지 않고 취소 상태로 남기며 일반 취소 알림과 자리 복구 이벤트를 모두 낸다")
+    void cancelMarksCancelledAndPublishesBoth() {
         // given
         Enroll enroll = firstCome();
         given(enrollRepository.getById(100L)).willReturn(enroll);
@@ -170,7 +170,8 @@ class EnrollFirstComeExecutorTest {
         executor.cancel(APPLICANT, 100L);
 
         // then
-        then(enrollRepository).should().delete(enroll);
+        assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.CANCELLED);
+        then(enrollRepository).should(never()).delete(enroll);
         then(eventPublisher).should().publishEvent(new EnrollCancelledEvent(100L, BOARD, APPLICANT, WRITER));
         then(eventPublisher).should().publishEvent(new EnrollFirstComeCancelledEvent(100L, BOARD, APPLICANT, WRITER));
     }
@@ -184,11 +185,11 @@ class EnrollFirstComeExecutorTest {
 
         // when & then
         assertThatThrownBy(() -> executor.cancel(WRITER, 100L)).isInstanceOf(EnrollNotApplicantException.class);
-        then(enrollRepository).should(never()).delete(enroll);
+        assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.ACCEPTED);
     }
 
     @Test
-    @DisplayName("승인제 신청은 선착순 취소로 지울 수 없다")
+    @DisplayName("승인제 신청은 선착순 취소로 바꿀 수 없다")
     void cancelRejectsApprovalEnroll() {
         // given
         Enroll enroll = EnrollFixture.pending(100L, APPLICANT, BOARD, WRITER);
@@ -196,6 +197,6 @@ class EnrollFirstComeExecutorTest {
 
         // when & then
         assertThatThrownBy(() -> executor.cancel(APPLICANT, 100L)).isInstanceOf(EnrollNotFirstComeBoardException.class);
-        then(enrollRepository).should(never()).delete(enroll);
+        assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.PENDING);
     }
 }

@@ -4,7 +4,8 @@ public enum BoardButtonStatus {
     VIEW_CHAT,
     APPLY,
     CANCEL,
-    REJECTED;
+    REJECTED,
+    CANCELLED;
 
     // enrollAcceptStatus: 조회자의 신청 상태 이름 (신청이 없으면 null)
     public static BoardButtonStatus resolve(Long requesterId, Long writerId, String enrollAcceptStatus) {
@@ -18,6 +19,7 @@ public enum BoardButtonStatus {
             case "ACCEPTED" -> VIEW_CHAT;
             case "PENDING" -> CANCEL;
             case "REJECTED" -> REJECTED;
+            case "CANCELLED" -> CANCELLED;
             default -> APPLY;
         };
     }

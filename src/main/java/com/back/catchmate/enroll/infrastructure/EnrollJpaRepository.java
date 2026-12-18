@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 public interface EnrollJpaRepository extends JpaRepository<Enroll, Long> {
     Optional<Enroll> findByUserIdAndBoardId(Long userId, Long boardId);
 
-    long countByUserId(Long userId);
+    long countByUserIdAndAcceptStatusNot(Long userId, AcceptStatus acceptStatus);
 
     long countByBoardIdAndAcceptStatus(Long boardId, AcceptStatus acceptStatus);
 
@@ -34,9 +34,10 @@ public interface EnrollJpaRepository extends JpaRepository<Enroll, Long> {
             @Param("ownerId") Long ownerId,
             @Param("status") AcceptStatus status);
 
-    @Query("SELECT e.id, e.acceptStatus FROM Enroll e WHERE e.id IN :ids")
-    List<Object[]> findIdAndAcceptStatusByIdIn(@Param("ids") Collection<Long> ids);
+    @Query("SELECT e.id, e.acceptStatus FROM Enroll e WHERE e.id IN :ids AND e.acceptStatus <> :excluded")
+    List<Object[]> findIdAndAcceptStatusByIdIn(
+            @Param("ids") Collection<Long> ids, @Param("excluded") AcceptStatus excluded);
 
-    @Query("SELECT e.acceptStatus FROM Enroll e WHERE e.id = :id")
-    Optional<AcceptStatus> findAcceptStatusById(@Param("id") Long id);
+    @Query("SELECT e.acceptStatus FROM Enroll e WHERE e.id = :id AND e.acceptStatus <> :excluded")
+    Optional<AcceptStatus> findAcceptStatusById(@Param("id") Long id, @Param("excluded") AcceptStatus excluded);
 }
