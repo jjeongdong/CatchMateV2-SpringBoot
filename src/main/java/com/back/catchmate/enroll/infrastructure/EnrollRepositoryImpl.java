@@ -60,7 +60,7 @@ public class EnrollRepositoryImpl implements EnrollRepository {
     public List<Enroll> findAllByApplicantId(Long applicantId, long offset, int limit) {
         return jpaQueryFactory
                 .selectFrom(enroll)
-                .where(enroll.userId.eq(applicantId))
+                .where(enroll.userId.eq(applicantId), enroll.acceptStatus.ne(AcceptStatus.CANCELLED))
                 .orderBy(enroll.createdAt.desc(), enroll.id.desc())
                 .offset(offset)
                 .limit(limit)
@@ -69,7 +69,7 @@ public class EnrollRepositoryImpl implements EnrollRepository {
 
     @Override
     public long countByApplicantId(Long applicantId) {
-        return enrollJpaRepository.countByUserId(applicantId);
+        return enrollJpaRepository.countByUserIdAndAcceptStatusNot(applicantId, AcceptStatus.CANCELLED);
     }
 
     @Override
@@ -125,12 +125,12 @@ public class EnrollRepositoryImpl implements EnrollRepository {
 
     @Override
     public Map<Long, AcceptStatus> findAcceptStatusesByIds(Collection<Long> enrollIds) {
-        return enrollJpaRepository.findIdAndAcceptStatusByIdIn(enrollIds).stream()
+        return enrollJpaRepository.findIdAndAcceptStatusByIdIn(enrollIds, AcceptStatus.CANCELLED).stream()
                 .collect(Collectors.toMap(row -> (Long) row[0], row -> (AcceptStatus) row[1]));
     }
 
     @Override
     public Optional<AcceptStatus> findAcceptStatusById(Long enrollId) {
-        return enrollJpaRepository.findAcceptStatusById(enrollId);
+        return enrollJpaRepository.findAcceptStatusById(enrollId, AcceptStatus.CANCELLED);
     }
 }

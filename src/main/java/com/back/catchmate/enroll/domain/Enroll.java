@@ -1,12 +1,14 @@
 package com.back.catchmate.enroll.domain;
 
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
+import com.back.catchmate.enroll.domain.exception.EnrollAlreadyCancelledException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyPendingException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyRejectedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeBlockedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeFullException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeNotOpenException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeOnlyException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeRejoinNotAllowedException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotApplicantException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotBoardWriterException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotFirstComeBoardException;
@@ -144,6 +146,23 @@ public class Enroll extends BaseTimeEntity {
             case PENDING -> throw new EnrollAlreadyPendingException();
             case REJECTED -> throw new EnrollAlreadyRejectedException();
             case ACCEPTED -> throw new EnrollAlreadyAcceptedException();
+            case CANCELLED -> throw new EnrollFirstComeRejoinNotAllowedException();
+        }
+    }
+
+    // 행을 지우지 않고 상태로 남긴다. 지우면 재참여를 신청 기록으로 막을 수 없어 채팅방 재입장 규칙에 기대게 되고,
+    // 그 거절은 게시글 인원 UPDATE 로 자리 락을 잡은 뒤에야 나온다.
+    public void cancelFirstCome(Long requesterId) {
+        verifyFirstComeCancelable(requesterId);
+        this.acceptStatus = AcceptStatus.CANCELLED;
+    }
+
+    // 상태를 바꾸기 전에 자리부터 돌려줘야 하는 취소 흐름에서, 자리 반환보다 거절 사유가 먼저 드러나게 따로 연다.
+    public void verifyFirstComeCancelable(Long requesterId) {
+        verifyApplicant(requesterId);
+        verifyFirstCome();
+        if (acceptStatus == AcceptStatus.CANCELLED) {
+            throw new EnrollAlreadyCancelledException();
         }
     }
 

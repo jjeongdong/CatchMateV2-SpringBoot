@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
+import com.back.catchmate.enroll.domain.exception.EnrollAlreadyCancelledException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyPendingException;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyRejectedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeBlockedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeFullException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeNotOpenException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeOnlyException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeRejoinNotAllowedException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotApplicantException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotBoardWriterException;
 import com.back.catchmate.enroll.domain.exception.EnrollNotFirstComeBoardException;
@@ -125,6 +127,17 @@ class EnrollTest {
     }
 
     @Test
+    @DisplayName("취소한 선착순 참여가 있으면 다시 참여할 수 없다")
+    void preventReapplyAfterFirstComeCancel() {
+        // given
+        Enroll cancelled = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+        cancelled.cancelFirstCome(APPLICANT);
+
+        // when & then
+        assertThatThrownBy(cancelled::preventReapply).isInstanceOf(EnrollFirstComeRejoinNotAllowedException.class);
+    }
+
+    @Test
     @DisplayName("신청자만 취소할 수 있고, 신청자·작성자만 상세를 볼 수 있다")
     void verifyApplicantAndParticipant() {
         Enroll enroll = pending();
@@ -221,5 +234,55 @@ class EnrollTest {
         assertThatThrownBy(firstCome::verifyNotFirstCome).isInstanceOf(EnrollFirstComeOnlyException.class);
         assertThatThrownBy(pending()::verifyFirstCome).isInstanceOf(EnrollNotFirstComeBoardException.class);
         assertThatCode(pending()::verifyNotFirstCome).doesNotThrowAnyException();
+    }
+
+    @Nested
+    @DisplayName("선착순 참여 취소")
+    class CancelFirstCome {
+        @Test
+        @DisplayName("신청자가 취소하면 행을 지우지 않고 취소 상태가 된다")
+        void cancels() {
+            // given
+            Enroll enroll = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+
+            // when
+            enroll.cancelFirstCome(APPLICANT);
+
+            // then
+            assertThat(enroll.getAcceptStatus()).isEqualTo(AcceptStatus.CANCELLED);
+        }
+
+        @Test
+        @DisplayName("다른 사람의 참여는 취소할 수 없다")
+        void throwsWhenRequesterIsNotApplicant() {
+            // given
+            Enroll enroll = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+
+            // when & then
+            assertThatThrownBy(() -> enroll.cancelFirstCome(WRITER)).isInstanceOf(EnrollNotApplicantException.class);
+        }
+
+        @Test
+        @DisplayName("승인제 신청은 선착순 취소로 바꿀 수 없다")
+        void throwsWhenApprovalEnroll() {
+            // given
+            Enroll enroll = pending();
+
+            // when & then
+            assertThatThrownBy(() -> enroll.cancelFirstCome(APPLICANT))
+                    .isInstanceOf(EnrollNotFirstComeBoardException.class);
+        }
+
+        @Test
+        @DisplayName("이미 취소한 참여는 다시 취소할 수 없다")
+        void throwsWhenAlreadyCancelled() {
+            // given
+            Enroll enroll = Enroll.createFirstCome(APPLICANT, 10L, WRITER, "같이 가요");
+            enroll.cancelFirstCome(APPLICANT);
+
+            // when & then
+            assertThatThrownBy(() -> enroll.cancelFirstCome(APPLICANT))
+                    .isInstanceOf(EnrollAlreadyCancelledException.class);
+        }
     }
 }

@@ -12,12 +12,12 @@ import com.back.catchmate.board.domain.exception.BoardNotFoundException;
 import com.back.catchmate.board.infrastructure.BoardJpaRepository;
 import com.back.catchmate.chat.application.ChatCommandService;
 import com.back.catchmate.chat.domain.ChatRoomMember;
-import com.back.catchmate.chat.domain.exception.ChatRoomReentryNotAllowedException;
 import com.back.catchmate.chat.infrastructure.ChatRoomJpaRepository;
 import com.back.catchmate.chat.infrastructure.ChatRoomMemberJpaRepository;
 import com.back.catchmate.enroll.application.dto.command.EnrollCreateCommand;
 import com.back.catchmate.enroll.domain.exception.EnrollAlreadyAcceptedException;
 import com.back.catchmate.enroll.domain.exception.EnrollFirstComeConflictException;
+import com.back.catchmate.enroll.domain.exception.EnrollFirstComeRejoinNotAllowedException;
 import com.back.catchmate.enroll.infrastructure.EnrollJpaRepository;
 import com.back.catchmate.global.error.BusinessException;
 import com.back.catchmate.user.domain.User;
@@ -144,8 +144,12 @@ class EnrollFirstComeConcurrencyIntegrationTest {
         return jdbcTemplate.queryForObject("SELECT max_person FROM boards WHERE board_id = ?", Integer.class, boardId);
     }
 
+    // 취소한 참여는 행이 남으므로 자리를 차지한 신청만 센다.
     private long enrollCount(Long boardId) {
-        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM enrolls WHERE board_id = ?", Long.class, boardId);
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM enrolls WHERE board_id = ? AND accept_status <> 'CANCELLED'",
+                Long.class,
+                boardId);
     }
 
     private long notificationCount(Long boardId) {
@@ -381,7 +385,7 @@ class EnrollFirstComeConcurrencyIntegrationTest {
 
         // when & then
         assertThatThrownBy(() -> enrollCommandService.confirmFirstComeEnroll(applicant, boardId, COMMAND))
-                .isInstanceOf(ChatRoomReentryNotAllowedException.class);
+                .isInstanceOf(EnrollFirstComeRejoinNotAllowedException.class);
         assertThat(currentPerson(boardId)).isEqualTo(1);
         assertThat(enrollCount(boardId)).isZero();
         assertInvariants(boardId);
