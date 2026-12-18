@@ -12,6 +12,7 @@ public enum BoardErrorCode implements ErrorCode {
     BOARD_CONTENT_MISSING(ErrorType.INVALID, "게시글 내용은 필수입니다."),
     BOARD_CHEER_CLUB_MISSING(ErrorType.INVALID, "응원 구단 선택은 필수입니다."),
     BOARD_GAME_MISSING(ErrorType.INVALID, "직관할 경기 선택은 필수입니다."),
+    BOARD_FIRST_COME_MAX_PERSON_EXCEEDED(ErrorType.INVALID, "선착순 모집 인원은 100명까지 설정할 수 있습니다."),
     BOARD_WRITER_BLOCKED(ErrorType.INVALID, "내가 차단한 유저의 게시글입니다."),
     BOARD_CURSOR_INVALID(ErrorType.INVALID, "잘못된 커서입니다.");
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.back.catchmate.board.domain.exception.BoardCheerClubMissingException;
 import com.back.catchmate.board.domain.exception.BoardContentMissingException;
 import com.back.catchmate.board.domain.exception.BoardCursorInvalidException;
+import com.back.catchmate.board.domain.exception.BoardFirstComeMaxPersonExceededException;
 import com.back.catchmate.board.domain.exception.BoardFullException;
 import com.back.catchmate.board.domain.exception.BoardGameMissingException;
 import com.back.catchmate.board.domain.exception.BoardNotEditableAfterEnrollException;
@@ -53,6 +54,10 @@ class BoardExceptionTest {
                 Arguments.of(
                         (Supplier<BusinessException>) BoardGameMissingException::new,
                         "BOARD_GAME_MISSING",
+                        ErrorType.INVALID),
+                Arguments.of(
+                        (Supplier<BusinessException>) BoardFirstComeMaxPersonExceededException::new,
+                        "BOARD_FIRST_COME_MAX_PERSON_EXCEEDED",
                         ErrorType.INVALID),
                 Arguments.of(
                         (Supplier<BusinessException>) BoardWriterBlockedException::new,
