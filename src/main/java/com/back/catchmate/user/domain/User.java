@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -19,7 +20,15 @@ import org.hibernate.annotations.SQLRestriction;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "users")
+@Table(
+        name = "users",
+        // 유니크가 아닌 일반 인덱스다. 중복 가입은 UserCommandService.createUser 의 조회가 막는다 (운영 스키마 제약은 그대로 둔다).
+        indexes = {
+            // 로그인·가입마다 provider_id 로 찾는데 인덱스가 없어 users 전체를 훑었다.
+            @Index(name = "idx_users_provider_id", columnList = "provider_id"),
+            // 닉네임 중복 확인 용. 위와 같은 이유.
+            @Index(name = "idx_users_nick_name", columnList = "nick_name")
+        })
 @SQLRestriction("deleted_at IS NULL")
 public class User extends BaseTimeEntity {
     // 알림 컬럼이 CHAR('Y'/'N') 로 저장돼 있어 스키마를 바꾸지 않고 그 표현을 유지한다.

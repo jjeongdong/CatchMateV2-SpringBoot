@@ -79,7 +79,7 @@ public class NotificationRepositoryImpl implements NotificationRepository {
         });
     }
 
-    // 정렬은 idx_notifications_user_created(user_id, created_at DESC) 와 짝을 이룬다.
+    // 정렬은 idx_notifications_user_created_id(user_id, created_at DESC, id DESC) 와 짝을 이룬다.
     // 공지처럼 같은 시각에 적재된 행이 있어 id 로 순서를 가른다.
     @Override
     public List<Notification> findPageByUserId(Long userId, LocalDateTime cursorCreatedAt, Long cursorId, int limit) {
