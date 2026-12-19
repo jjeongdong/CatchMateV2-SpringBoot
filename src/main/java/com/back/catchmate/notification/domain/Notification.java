@@ -22,8 +22,12 @@ import lombok.NoArgsConstructor;
 @Table(
         name = "notifications",
         indexes = {
-            // 알림 목록 조회(user_id 필터 + created_at DESC 정렬)와 안 읽음 여부 확인 용.
-            @Index(name = "idx_notifications_user_created", columnList = "user_id, created_at DESC")
+            // 알림 목록 조회(user_id 필터 + created_at DESC, id DESC 정렬) 용. id 를 빼면 InnoDB 가 끝에 붙이는 PK 가
+            // 오름차순이라 정렬과 어긋나, 한 페이지를 읽으려고 그 사용자의 알림을 전부 읽고 다시 정렬한다.
+            @Index(name = "idx_notifications_user_created_id", columnList = "user_id, created_at DESC, id DESC"),
+            // 안 읽음 여부 확인·모두 읽음 처리 용. 위 인덱스로는 is_read 를 행마다 열어 봐야 해서, 다 읽은 사용자일수록
+            // 자기 알림 전체를 훑었다. 공지마다 수신자 수만큼 행이 쌓이고 정리 작업도 없어 그 비용이 계속 커진다.
+            @Index(name = "idx_notifications_user_read", columnList = "user_id, is_read")
         })
 public class Notification extends BaseTimeEntity {
     @Id
