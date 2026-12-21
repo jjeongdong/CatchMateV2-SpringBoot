@@ -31,7 +31,8 @@ import org.hibernate.annotations.SQLRestriction;
         name = "boards",
         indexes = {
             @Index(name = "idx_boards_cursor", columnList = "lift_up_date, board_id"),
-            @Index(name = "idx_boards_user_liftupdate", columnList = "user_id, lift_up_date")
+            @Index(name = "idx_boards_user_liftupdate", columnList = "user_id, lift_up_date"),
+            @Index(name = "idx_boards_game_liftup", columnList = "game_id, lift_up_date, board_id")
         })
 @SQLRestriction("deleted_at IS NULL")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
